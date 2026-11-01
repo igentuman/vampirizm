@@ -5,7 +5,6 @@ using Vampirizm.Networking;
 
 namespace Vampirizm.Combat
 {
-    // Creatures that never treat a vampire as an enemy. Exact prefab IDs only.
     internal static class FriendlyRegistry
     {
         private static ConfigEntry<string> _source;
@@ -28,7 +27,6 @@ namespace Vampirizm.Combat
         internal static bool IsListed(Character creature)
             => creature != null && _ids.Count > 0 && _ids.Contains(Utils.GetPrefabName(creature.gameObject));
 
-        // One-way: the creature leaves the vampire alone, the vampire may still attack it.
         internal static bool IsFriendlyTo(Character creature, Character target)
             => _ids.Count > 0 && target is Player player && !(creature is Player) &&
                VampireNetwork.IsVampire(player) && _ids.Contains(Utils.GetPrefabName(creature.gameObject));

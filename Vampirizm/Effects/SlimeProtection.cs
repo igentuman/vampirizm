@@ -4,8 +4,6 @@ using Vampirizm.Feeding;
 
 namespace Vampirizm.Effects
 {
-    // Sun protection from a slime item. Shown as a status effect with the vanilla timer.
-    // It is not saved: relogging loses the protection instead of refreshing it.
     internal static class SlimeProtection
     {
         internal const string EffectName = "VampirizmSlime";
@@ -22,7 +20,6 @@ namespace Vampirizm.Effects
 
         internal static bool IsWet(Player player) => player.GetSEMan().HaveStatusEffect(SEMan.s_statusEffectWet);
 
-        // Returns true when the use request was handled here.
         internal static bool TryApply(Player player, Inventory inventory, ItemDrop.ItemData item)
         {
             var controller = player.GetComponent<VampireController>();
@@ -34,7 +31,6 @@ namespace Vampirizm.Effects
             }
             if (IsWet(player))
             {
-                // Wet skin washes slime off at once, so the item is kept.
                 player.Message(MessageHud.MessageType.Center, "$vampirizm_slime_wet");
                 return true;
             }
@@ -59,7 +55,6 @@ namespace Vampirizm.Effects
             return true;
         }
 
-        // Called every vampire tick: any Wet source removes the protection immediately.
         internal static void Tick(Player player)
         {
             if (IsActive(player) && IsWet(player))

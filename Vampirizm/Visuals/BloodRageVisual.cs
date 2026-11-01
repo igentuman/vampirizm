@@ -6,12 +6,12 @@ using Jotunn.Managers;
 using SoftReferenceableAssets;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Vampirizm.Abilities;
 using Vampirizm.Networking;
 using Object = UnityEngine.Object;
 
 namespace Vampirizm.Visuals
 {
-    // Per-player cosmetic attachments, transformation poses and additive surface copies.
     internal sealed class BloodRageVisual
     {
         private readonly Player _player;
@@ -20,9 +20,13 @@ namespace Vampirizm.Visuals
         private readonly List<Attachment> _attachments = new List<Attachment>();
         private readonly List<FingerPose> _fingerPoses = new List<FingerPose>();
         private readonly List<ActivationPose> _activationPoses = new List<ActivationPose>();
+        private Transform[] _rightTrailClaws, _leftTrailClaws;
+        internal static readonly Vector3 ClawTip = new Vector3(0f, -0.045f, 0.15f);
         private bool _wasActive;
         private float _activationTime = ActivationDuration;
-        private const float ActivationDuration = 1.25f;
+        private const float ActivationDuration = BloodRagePresentationRules.ActivationDuration;
+        private ParticleSystem _aura;
+        private Light _rageLight;
         private readonly Dictionary<SkinnedMeshRenderer, SkinnedMeshRenderer> _glints = new Dictionary<SkinnedMeshRenderer, SkinnedMeshRenderer>();
         private SkinnedMeshRenderer _body;
         private Mesh _bodyMesh;
@@ -41,7 +45,6 @@ namespace Vampirizm.Visuals
         private float _wingJumpTime = 1f;
         private const float WingJumpDuration = 0.65f;
         private static readonly Vector3 WingRoot = new Vector3(0.10f, -0.04f, -0.08f);
-        // Explicit equipment instances: shoulder/cape, utility, hair, back and held items are excluded.
         private static readonly FieldInfo RightItem = AccessTools.Field(typeof(Humanoid), "m_rightItem");
         private static readonly FieldInfo LeftItem = AccessTools.Field(typeof(Humanoid), "m_leftItem");
         private static readonly FieldInfo[] ArmorFields = {
@@ -76,13 +79,14 @@ namespace Vampirizm.Visuals
 
         internal BloodRageVisual(Player player) => _player = player;
 
-        internal void Update(bool active, Action attackPose = null)
+        internal void Update(bool active, Action attackPose = null,
+            Action<IReadOnlyList<Transform>, IReadOnlyList<Transform>> trailPose = null)
         {
-            if (!active) { Clear(); _failed = false; return; }
-            if (_failed || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) return;
+            if (!active) { trailPose?.Invoke(null, null); Clear(); _failed = false; return; }
+            if (_failed || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) { trailPose?.Invoke(null, null); return; }
             var equipment = _player.GetComponent<VisEquipment>();
             var body = equipment != null ? equipment.m_bodyModel : null;
-            if (body == null || body.sharedMesh == null) return;
+            if (body == null || body.sharedMesh == null) { trailPose?.Invoke(null, null); return; }
             try
             {
                 if (_body != body || _bodyMesh != body.sharedMesh)
@@ -104,10 +108,10 @@ namespace Vampirizm.Visuals
                 attackPose?.Invoke();
                 UpdateFingerPose(visible);
                 UpdateWings(visible);
+                UpdateAura(visible);
                 foreach (Attachment attachment in _attachments)
                 {
                     if (attachment.Root == null || attachment.Bone == null) continue;
-                    // Compensate for the vanilla armature's 100x scale; mesh dimensions are metres.
                     Vector3 scale = attachment.Bone.lossyScale;
                     attachment.Root.localScale = new Vector3(1f / Mathf.Max(Mathf.Abs(scale.x), 0.0001f),
                         1f / Mathf.Max(Mathf.Abs(scale.y), 0.0001f), 1f / Mathf.Max(Mathf.Abs(scale.z), 0.0001f));
@@ -120,6 +124,7 @@ namespace Vampirizm.Visuals
                         (attachment.Finger ? direction.normalized * attachment.TipOffset : Vector3.zero);
                     attachment.Root.gameObject.SetActive(visible);
                 }
+                trailPose?.Invoke(visible ? _rightTrailClaws : null, visible ? _leftTrailClaws : null);
                 EnsureGlint();
                 if (Time.unscaledTime >= _refreshAt)
                 {
@@ -138,17 +143,20 @@ namespace Vampirizm.Visuals
                     for (int i = 0; i < pair.Key.sharedMesh.blendShapeCount; i++)
                         pair.Value.SetBlendShapeWeight(i, pair.Key.GetBlendShapeWeight(i));
                 }
-                float pulse = Mathf.Sin(Mathf.Clamp01(_activationTime / ActivationDuration) * Mathf.PI);
+                float pulse = BloodRagePresentationRules.ActivationWeight(_activationTime);
                 if (_glint != null)
                 {
                     float shimmer = 0.5f + 0.5f * Mathf.Sin(Time.time * 3f);
-                    _glint.SetColor("_Color", new Color(0.65f + pulse * 0.65f + shimmer * 0.2f, 0.012f, 0.025f, 1f));
+                    float accent = _player.GetComponent<Vampirizm.Core.VampireController>()?.BloodRage?.Combat.VisualAccent ?? 0f;
+                    _glint.SetColor("_Color", new Color(0.75f + pulse * 0.9f + shimmer * 0.2f + accent * 0.8f,
+                        0.012f + accent * 0.025f, 0.035f + accent * 0.045f, 1f));
                     _glint.SetTextureOffset("_MainTex", new Vector2(0f, Mathf.Repeat(-Time.time * 0.45f, 1f)));
                 }
                 _activationTime = Mathf.Min(_activationTime + Time.deltaTime, ActivationDuration);
             }
             catch (Exception exception)
             {
+                trailPose?.Invoke(null, null);
                 Clear();
                 _failed = true;
                 Plugin.Warn("Blood Rage visuals unavailable: " + exception.Message);
@@ -160,7 +168,6 @@ namespace Vampirizm.Visuals
             if (_body.sharedMaterials.Length == 0) return;
             _ivory = SurfaceMaterial(_body.sharedMaterials[0], "BloodRageClaws", new Color(0.88f, 0.76f, 0.64f));
             _wing = SurfaceMaterial(_body.sharedMaterials[0], "BloodRageWings", new Color(0.16f, 0.012f, 0.025f));
-            // Humanoid mappings first; skeleton-name fallback also supports Valheim's generic rig.
             var fingers = new HashSet<Transform>();
             Animator animator = _player.GetComponentInChildren<Animator>();
             if (animator != null && animator.isHuman)
@@ -191,6 +198,8 @@ namespace Vampirizm.Visuals
                 AddFingerPose(finger);
             }
             if (fingers.Count == 0) Plugin.Warn("Blood Rage: no distal finger bones found; claws unavailable on this model.");
+            _rightTrailClaws = TrailClaws("RightHand");
+            _leftTrailClaws = TrailClaws("LeftHand");
             Transform spine = Array.Find(_body.bones, bone => bone != null && bone.name == "Spine2") ??
                 Array.Find(_body.bones, bone => bone != null && bone.name == "Spine1") ?? _body.rootBone;
             AddActivationPose(spine, new Vector3(0f, 0f, 0f));
@@ -202,6 +211,67 @@ namespace Vampirizm.Visuals
                 Plugin.Warn("Blood Rage: bat wing mesh unavailable; using procedural wings.");
                 Attach("BloodRageWings", spine, WingsMesh(), _wing, false);
             }
+            BuildAura();
+        }
+
+        private void BuildAura()
+        {
+            Material material = BloodRageActivationEffect.SmokeMaterial(BloodSplashEffect.GetMaterial());
+            if (material == null) return;
+            var root = new GameObject("BloodRageEmbers");
+            root.transform.SetParent(_player.transform, false);
+            root.transform.localPosition = Vector3.up * 0.85f;
+            _objects.Add(root);
+            _aura = root.AddComponent<ParticleSystem>();
+            _aura.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = _aura.main;
+            main.loop = true;
+            main.playOnAwake = false;
+            main.simulationSpace = ParticleSystemSimulationSpace.Local;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.6f, 1f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.15f, 0.45f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.025f, 0.055f);
+            main.startColor = new Color(1.4f, 0.025f, 0.07f, 0.65f);
+            main.maxParticles = 32;
+            main.gravityModifier = -0.08f;
+            var emission = _aura.emission;
+            emission.rateOverTime = 14f;
+            var shape = _aura.shape;
+            shape.shapeType = ParticleSystemShapeType.Sphere;
+            shape.radius = 0.55f;
+            var color = _aura.colorOverLifetime;
+            color.enabled = true;
+            var fade = new Gradient();
+            fade.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.2f), new GradientAlphaKey(0f, 1f) });
+            color.color = new ParticleSystem.MinMaxGradient(fade);
+            var renderer = root.GetComponent<ParticleSystemRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            renderer.minParticleSize = 0f;
+            renderer.maxParticleSize = 0.025f;
+            _rageLight = root.AddComponent<Light>();
+            _rageLight.type = LightType.Point;
+            _rageLight.color = new Color(1f, 0.015f, 0.045f);
+            _rageLight.range = 3f;
+            _rageLight.shadows = LightShadows.None;
+            _rageLight.intensity = 0f;
+        }
+
+        private void UpdateAura(bool visible)
+        {
+            if (_aura == null) return;
+            _aura.gameObject.SetActive(visible);
+            if (!visible)
+            {
+                _aura.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                return;
+            }
+            if (!_aura.isPlaying) _aura.Play();
+            float accent = _player.GetComponent<Vampirizm.Core.VampireController>()?.BloodRage?.Combat.VisualAccent ?? 0f;
+            float heartbeat = Mathf.Pow(0.5f + 0.5f * Mathf.Sin(Time.time * 5.5f), 3f);
+            _rageLight.intensity = 0.25f + heartbeat * 0.18f + accent * 0.75f;
         }
 
         private void EnsureGlint()
@@ -213,8 +283,6 @@ namespace Vampirizm.Visuals
             if (_glintTemplate.Load() != LoadResult.Succeeded) return;
             _glint = new Material(_glintTemplate.Asset) { name = "BloodRageGlint" };
             _glint.shaderKeywords = Array.Empty<string>();
-            // A repeating diagonal highlight travels over the skinned surfaces instead
-            // of washing the entire character in a flat red tint. Keep a faint red base.
             const int size = 64;
             _glintTexture = new Texture2D(size, size, TextureFormat.RGBA32, false)
             {
@@ -236,7 +304,6 @@ namespace Vampirizm.Visuals
             _glintTexture.Apply(false, true);
             _glint.SetTexture("_MainTex", _glintTexture);
             _glint.SetTextureScale("_MainTex", Vector2.one);
-            // Strip particle-only features inherited from the blood splat template.
             _glint.SetFloat("_EmissionEnabled", 0f);
             _glint.SetFloat("_SoftParticlesEnabled", 0f);
             _glint.SetFloat("_CameraFadingEnabled", 0f);
@@ -271,8 +338,6 @@ namespace Vampirizm.Visuals
             go.transform.SetParent(bone, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             go.AddComponent<MeshRenderer>().sharedMaterial = material;
-            // Distal bone origins are at the last knuckle, not at the nail. Use the
-            // terminal child to locate the fingertip and follow the distal bone's own axis.
             Vector3 tip = bone.parent != null ? bone.position - bone.parent.position : bone.up * 0.03f;
             if (finger)
             {
@@ -303,11 +368,38 @@ namespace Vampirizm.Visuals
             }
         }
 
+        private Transform[] TrailClaws(string handName)
+        {
+            var claws = new List<Attachment>();
+            foreach (Attachment attachment in _attachments)
+            {
+                if (!attachment.Finger) continue;
+                for (Transform bone = attachment.Bone; bone != null && bone != _body.rootBone; bone = bone.parent)
+                    if (bone.name == handName) { claws.Add(attachment); break; }
+            }
+            claws.Sort((a, b) =>
+            {
+                int priority = TrailFingerPriority(a.Bone.name).CompareTo(TrailFingerPriority(b.Bone.name));
+                return priority != 0 ? priority : string.CompareOrdinal(a.Bone.name, b.Bone.name);
+            });
+            var result = new Transform[Mathf.Min(3, claws.Count)];
+            for (int i = 0; i < result.Length; i++) result[i] = claws[i].Root;
+            return result;
+        }
+
+        private static int TrailFingerPriority(string name)
+        {
+            name = name.ToLowerInvariant();
+            if (name.Contains("index")) return 0;
+            if (name.Contains("middle")) return 1;
+            if (name.Contains("ring")) return 2;
+            return name.Contains("thumb") ? 4 : 3;
+        }
+
         private Quaternion AttachmentRotation(Transform bone)
         {
             int index = Array.IndexOf(_body.bones, bone);
             Matrix4x4[] poses = _bodyMesh.bindposes;
-            // Reference the authored rest pose, not the lean/twist at ability activation.
             Quaternion rest = index >= 0 && index < poses.Length
                 ? _body.transform.rotation * poses[index].inverse.rotation
                 : bone.rotation;
@@ -338,7 +430,6 @@ namespace Vampirizm.Visuals
                 _wingJumpPending = false;
             }
             Vector3 displacement = position - _lastPosition;
-            // Ignore teleport corrections; position sampling also works for remote players.
             Vector3 velocity = displacement.sqrMagnitude < 4f ? displacement / dt : Vector3.zero;
             float blend = 1f - Mathf.Exp(-8f * dt);
             _wingSpeed = Mathf.Lerp(_wingSpeed, Mathf.Clamp01(new Vector2(velocity.x, velocity.z).magnitude / 6f), blend);
@@ -348,7 +439,6 @@ namespace Vampirizm.Visuals
             _lastPosition = position;
             _lastForward = forward;
             _wingJumpTime = Mathf.Min(_wingJumpTime + dt, 1f);
-            // A quick upstroke, a pronounced downstroke, then a smooth recovery.
             float jump = Mathf.Clamp01(_wingJumpTime / WingJumpDuration);
             float jumpSwing = jump < 0.2f ? Mathf.SmoothStep(0f, 32f, jump / 0.2f)
                 : jump < 0.55f ? Mathf.SmoothStep(32f, -42f, (jump - 0.2f) / 0.35f)
@@ -357,23 +447,23 @@ namespace Vampirizm.Visuals
             _wingPhase = Mathf.Repeat(_wingPhase + dt * (2.8f + _wingSpeed * 4.5f + (airborne ? 2f : 0f)), Mathf.PI * 2f);
             float flap = Mathf.Sin(_wingPhase) * (14f + _wingSpeed * 14f + (airborne ? 14f : 0f));
             float activation = Mathf.Clamp01(_activationTime / ActivationDuration);
-            float unfold = Mathf.SmoothStep(0f, 1f, activation / 0.65f);
-            float activationFlap = Mathf.Sin(Mathf.Clamp01((activation - 0.3f) / 0.7f) * Mathf.PI * 2f) * 34f;
+            float unfold = BloodRagePresentationRules.Release(_activationTime);
+            float activationFlap = Mathf.Sin(Mathf.Clamp01((activation - 0.26f) / 0.74f) * Mathf.PI * 2f) * 42f;
+            float strike = _player.GetComponent<Vampirizm.Core.VampireController>()?.BloodRage?.Combat.VisualWingStroke ?? 0f;
             for (int i = 0; i < _wingRest.Length; i++)
             {
                 Vector3 point = _wingRest[i];
                 float side = point.x < 0f ? -1f : 1f;
                 Vector3 root = new Vector3(side * WingRoot.x, WingRoot.y, WingRoot.z);
                 float reach = Mathf.Clamp01((Mathf.Abs(point.x) - WingRoot.x) / _wingReach);
-                // Progressively fold the outer membrane so the span curves behind the back.
-                float sweep = (1f - unfold) * 65f + 12f + reach * 20f + _wingSpeed * 18f + side * _wingTurn * 14f - jumpWeight * 16f;
-                float rise = 8f + activationFlap + (flap - _wingLift * 10f) * (1f - jumpWeight) + jumpSwing + side * _wingTurn * 9f;
+                float sweep = (1f - unfold) * 65f + 12f + reach * 20f + _wingSpeed * 18f + side * _wingTurn * 14f - jumpWeight * 16f - strike * 28f;
+                float rise = 8f + activationFlap + (flap - _wingLift * 10f) * (1f - jumpWeight) * (1f - Mathf.Abs(strike) * 0.7f)
+                    + jumpSwing + side * _wingTurn * 9f - strike * 30f;
                 Quaternion bend = Quaternion.Euler(0f, side * sweep, side * rise);
                 _wingVertices[i] = root + bend * (point - root);
                 if (i < _wingRestNormals.Length) _wingNormals[i] = bend * _wingRestNormals[i];
             }
             _wingMesh.vertices = _wingVertices;
-            // Preserve authored front normals on the double-sided membrane.
             if (_wingNormals.Length == _wingVertices.Length) _wingMesh.normals = _wingNormals;
             _wingMesh.RecalculateBounds();
         }
@@ -385,7 +475,6 @@ namespace Vampirizm.Visuals
 
         private void RestoreActivationPose()
         {
-            // Do not undo a pose the animator has already replaced this frame.
             for (int i = _activationPoses.Count - 1; i >= 0; i--)
             {
                 ActivationPose pose = _activationPoses[i];
@@ -398,20 +487,31 @@ namespace Vampirizm.Visuals
         private void UpdateActivationPose(bool visible)
         {
             RestoreActivationPose();
-            if (!visible || _activationTime >= ActivationDuration ||
+            if (!visible ||
                 _player.GetComponent<Vampirizm.Core.VampireController>()?.BloodRage?.Combat.VisualBusy == true) return;
-            // Yield immediately to gameplay animations, including actions begun during transformation.
             if (_player.InAttack() || _player.IsBlocking() || _player.InDodge() || _player.IsStaggering() ||
-                _player.InEmote() || _player.IsSwimming() || _player.IsAttached()) return;
-            float t = Mathf.Clamp01(_activationTime / ActivationDuration);
-            float weight = Mathf.Sin(t * Mathf.PI);
+                _player.InEmote() || _player.IsSwimming() || _player.IsAttached() || _player.IsDead() ||
+                _player.InMinorAction() || _player.InPlaceMode() || _player.IsTeleporting() ||
+                RightItem?.GetValue(_player) != null || LeftItem?.GetValue(_player) != null) return;
+            bool transforming = _activationTime < ActivationDuration;
+            float idle = _player.IsOnGround() ? Mathf.Lerp(0.22f, 0.08f, _wingSpeed) * (0.9f + 0.1f * Mathf.Sin(Time.time * 2.8f)) : 0f;
+            float weight = transforming ? BloodRagePresentationRules.ActivationWeight(_activationTime) : idle;
+            float release = BloodRagePresentationRules.Release(_activationTime);
+            if (transforming) weight = Mathf.Max(weight, idle * Mathf.SmoothStep(0f, 1f, (_activationTime - 0.9f) / 0.35f));
             foreach (ActivationPose pose in _activationPoses)
             {
                 if (pose.Bone == null) continue;
                 pose.Original = pose.Bone.localRotation;
                 Vector3 angles = pose.Angles;
-                // Hunch in anticipation, then throw the chest and head back as the wings open.
-                if (pose == _activationPoses[0]) angles.x = Mathf.Lerp(24f, -18f, Mathf.SmoothStep(0f, 1f, t));
+                if (pose == _activationPoses[0]) angles.x = transforming
+                    ? Mathf.Lerp(Mathf.Lerp(30f, -24f, release), 12f, Mathf.SmoothStep(0f, 1f, (_activationTime - 0.7f) / 0.4f)) : 12f;
+                else if (transforming && pose.Bone.name == "Head") angles.x = Mathf.Lerp(10f, -26f, release);
+                else if (transforming && (pose.Bone.name == "LeftArm" || pose.Bone.name == "RightArm"))
+                {
+                    float side = pose.Bone.name == "LeftArm" ? -1f : 1f;
+                    angles = new Vector3(Mathf.Lerp(24f, -24f, release), side * 12f, side * Mathf.Lerp(12f, 46f, release));
+                    angles = Vector3.Lerp(angles, pose.Angles, Mathf.SmoothStep(0f, 1f, (_activationTime - 0.7f) / 0.4f));
+                }
                 Quaternion offset = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(angles), weight);
                 Quaternion frame = _player.transform.rotation;
                 pose.Bone.rotation = frame * offset * Quaternion.Inverse(frame) * pose.Bone.rotation;
@@ -422,8 +522,6 @@ namespace Vampirizm.Visuals
 
         private void AddFingerPose(Transform distal)
         {
-            // Only the inspected vanilla rig: derive rest rotations from the mesh bind poses,
-            // rather than assuming the animator happened to be in an open-hand pose at activation.
             if (_bodyMesh.name != "body" && _bodyMesh.name != "bodyfem") return;
             for (Transform bone = distal; bone != null && bone.name.Contains("Hand") &&
                 bone.name != "LeftHand" && bone.name != "RightHand"; bone = bone.parent)
@@ -441,7 +539,6 @@ namespace Vampirizm.Visuals
         {
             foreach (FingerPose pose in _fingerPoses)
             {
-                // Leave a newer animator pose intact. Also handles an animator culled between frames.
                 if (pose.HasApplied && pose.Bone != null && Quaternion.Angle(pose.Bone.localRotation, pose.Applied) < 0.01f)
                     pose.Bone.localRotation = pose.Original;
                 pose.HasApplied = false;
@@ -473,8 +570,6 @@ namespace Vampirizm.Visuals
             {
                 if (source.sharedMesh == null || source.sharedMesh.name != "Bat" ||
                     source.sharedMesh.subMeshCount != 1 || source.sharedMaterials.Length == 0) continue;
-                // Imported game meshes have CPU reads disabled. Baking a private static copy
-                // works without touching import settings or instantiating a creature/its scripts.
                 var original = new Mesh { name = "BloodRageBakedBat" };
                 _meshes.Add(original);
                 source.BakeMesh(original);
@@ -485,8 +580,6 @@ namespace Vampirizm.Visuals
                 for (int i = 0; i < vertices.Length; i++)
                     keep[i] = Mathf.Abs(vertices[i].x - original.bounds.center.x) > bodyWidth;
                 var triangles = new List<int>();
-                // The body, head and eyes occupy the narrow centre strip. Keep only
-                // triangles wholly outside it; the wing roots tuck into the player's back.
                 int[] indices = original.triangles;
                 for (int i = 0; i < indices.Length; i += 3)
                     if (keep[indices[i]] && keep[indices[i + 1]] && keep[indices[i + 2]])
@@ -495,8 +588,6 @@ namespace Vampirizm.Visuals
                         triangles.Add(indices[i + 2]); triangles.Add(indices[i + 1]); triangles.Add(indices[i]);
                     }
                 if (triangles.Count == 0) continue;
-                // CaveBat's mesh is in Blender XY with a 100x import scale. Stand its
-                // spread wings vertically, with a two-metre span and the roots behind the shoulders.
                 float scale = 2f / Mathf.Max(original.bounds.size.x, 0.0001f);
                 for (int i = 0; i < vertices.Length; i++)
                 {
@@ -508,7 +599,6 @@ namespace Vampirizm.Visuals
                 original.vertices = vertices;
                 original.triangles = triangles.ToArray();
                 original.RecalculateBounds();
-                // Keep authored normals: reversed back faces must not cancel out the front normals.
                 if (normals.Length == vertices.Length)
                 {
                     for (int i = 0; i < normals.Length; i++) normals[i] = new Vector3(normals[i].x, -normals[i].y, normals[i].z);
@@ -573,14 +663,13 @@ namespace Vampirizm.Visuals
         {
             var vertices = new List<Vector3>();
             var triangles = new List<int>();
-            // Longer talons with a gradual hooked taper, seated just behind the fingertip.
             for (int ring = 0; ring < 6; ring++)
             for (int side = 0; side < 6; side++)
             {
                 float t = ring / 5f, angle = side * Mathf.PI / 3f;
                 float radius = 0.008f * Mathf.Pow(1f - t, 1.25f) + 0.00015f;
-                vertices.Add(new Vector3(Mathf.Cos(angle) * radius, Mathf.Sin(angle) * radius - t * t * 0.045f,
-                    t * 0.15f));
+                vertices.Add(new Vector3(Mathf.Cos(angle) * radius, Mathf.Sin(angle) * radius + t * t * ClawTip.y,
+                    t * ClawTip.z));
             }
             for (int ring = 0; ring < 5; ring++)
             for (int side = 0; side < 6; side++)
@@ -597,7 +686,6 @@ namespace Vampirizm.Visuals
             var triangles = new List<int>();
             foreach (float side in new[] { -1f, 1f })
             {
-                // Scalloped bat membrane; animated by the same deformation as the baked wings.
                 Vector3[] outline = {
                     new Vector3(0.08f, 0.1f, -0.15f), new Vector3(0.35f, 0.52f, -0.24f),
                     new Vector3(0.9f, 0.75f, -0.30f), new Vector3(1.4f, 0.45f, -0.35f),
@@ -631,6 +719,9 @@ namespace Vampirizm.Visuals
 
         private void Clear(bool resetActivation)
         {
+            _rightTrailClaws = _leftTrailClaws = null;
+            _aura = null;
+            _rageLight = null;
             RestoreActivationPose();
             _activationPoses.Clear();
             if (resetActivation)

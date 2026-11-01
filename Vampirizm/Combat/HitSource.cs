@@ -1,8 +1,5 @@
 namespace Vampirizm.Combat
 {
-    // HitData carries no weapon or material. While vanilla code that builds a hit runs
-    // (melee/area attack, projectile or AoE impact), the weapon and ammo are remembered here
-    // so Character.Damage can classify the hit before it is sent to the target owner.
     internal static class HitSource
     {
         private static int _depth;

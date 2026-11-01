@@ -5,13 +5,10 @@ using Vampirizm.Core;
 
 namespace Vampirizm.UI
 {
-    // Lives on the Hud object, so it is rebuilt with the HUD and never exists on a dedicated server.
     internal sealed class BloodHud : MonoBehaviour
     {
         private const float Gap = 6f;
-        // Power names such as "The Queen" overflow the slot, so the bar keeps extra distance from it.
         private const float PowerGap = 14f;
-        // Drop center below the bar bottom, as a fraction of bar width, level with the vanilla heart icon.
         private const float IconDrop = 0.45f;
         private const float Inset = 2f;
         private const float IconScale = 0.8f;
@@ -86,8 +83,6 @@ namespace Vampirizm.UI
 
         private void LateUpdate()
         {
-            // Hud.Awake may run before health panel references are assigned on some UI load paths.
-            // Retry until the panel exists instead of permanently losing the blood bar.
             if (_root == null) Build();
             if (_root == null) return;
             var controller = VampireController.Local;
@@ -95,12 +90,8 @@ namespace Vampirizm.UI
             if (_root.gameObject.activeSelf != visible) _root.gameObject.SetActive(visible);
             if (!visible) return;
 
-            // The vanilla health bar is a horizontal GuiBar rotated upright and resized with max health,
-            // so its on-screen bounds are measured every frame instead of reading sizeDelta.
             var parent = (RectTransform)_root.parent;
             Bounds(_hud.m_healthBarRoot, parent, out Vector2 min, out Vector2 max);
-            // The forsaken power slot sits right of the health bar. It is measured even while hidden,
-            // so the blood bar does not jump when a power is selected or cleared.
             float left = max.x + Gap;
             if (_hud.m_gpRoot != null)
             {
@@ -111,8 +102,6 @@ namespace Vampirizm.UI
             var settings = Plugin.Instance.Settings;
             Vector2 size = max - min;
             _root.sizeDelta = new Vector2(size.x + 1f, size.y);
-            // Anchored to the parent's center, while the measured bounds are relative to its pivot.
-            // Match the health bar bottom; the drop follows as a child of this root.
             _root.anchoredPosition = new Vector2(left + settings.HudOffsetX.Value, min.y + settings.HudOffsetY.Value)
                 - parent.rect.center;
             _icon.sizeDelta = new Vector2(size.x * IconScale, size.x * IconScale);
@@ -132,7 +121,6 @@ namespace Vampirizm.UI
             float capacity = controller.Capacity;
             float fraction = capacity > 0f ? Mathf.Clamp01(blood / capacity) : 0f;
             _fill.anchorMax = new Vector2(1f, fraction);
-            // The inset would give a negative height near zero.
             _fillImage.enabled = fraction * size.y > Inset * 2f;
             _fillImage.color = fraction < HungryFraction
                 ? Color.Lerp(FillColor, HungryColor, 0.5f + Mathf.Sin(Time.time * 6f) * 0.5f)
@@ -191,7 +179,6 @@ namespace Vampirizm.UI
 
                 float u = (px + 0.5f) / IconResolution - 0.5f;
                 float v = (py + 0.5f) / IconResolution;
-                // Light falls from the upper left; a small specular spot sells the liquid look.
                 float shade = Mathf.Clamp01(0.55f - u * 0.9f + (v - centerY) * 0.6f);
                 Color color = Color.Lerp(dark, light, shade);
                 float spot = new Vector2(u + 0.11f, v - 0.42f).magnitude;

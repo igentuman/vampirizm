@@ -6,10 +6,8 @@ using Vampirizm.Skills;
 
 namespace Vampirizm.Feeding
 {
-    // The single path for drinking a blood item from the inventory or hotbar.
     internal static class BloodFeeding
     {
-        // Returns true when the use request was handled here (successfully or with a refusal message).
         internal static bool TryDrink(Player player, Inventory inventory, ItemDrop.ItemData item)
         {
             if (!BloodItemRegistry.TryGetBlood(item, out float blood)) return false;
@@ -21,7 +19,6 @@ namespace Vampirizm.Feeding
             return true;
         }
 
-        // Gate for eating food placed in the world: refuses with a message before vanilla removes the piece.
         internal static bool CanDrinkPlaced(Player player, ItemDrop.ItemData item)
         {
             var controller = player.GetComponent<VampireController>();
@@ -29,7 +26,6 @@ namespace Vampirizm.Feeding
             return Allowed(player, controller, item);
         }
 
-        // Grants the blood of a placed food that vanilla ItemDrop.Eat has already consumed; no inventory involved.
         internal static void DrinkPlaced(Player player, ItemDrop.ItemData item)
         {
             if (!BloodItemRegistry.TryGetBlood(item, out float blood)) return;
@@ -38,7 +34,6 @@ namespace Vampirizm.Feeding
             Consume(player, controller, item, blood);
         }
 
-        // Shows its own refusal message when drinking is not possible right now.
         private static bool Allowed(Player player, VampireController controller, ItemDrop.ItemData item)
         {
             if (!controller.CanChange)
@@ -48,11 +43,9 @@ namespace Vampirizm.Feeding
             }
             if (BloodRules.IsFull(controller.State.Blood, controller.Capacity))
             {
-                // A full bar never wastes the item.
                 player.Message(MessageHud.MessageType.Center, "$vampirizm_blood_full");
                 return false;
             }
-            // The vanilla food check refusal shows the vanilla "can't eat more" or "full" message.
             return VampireFood.CanDrink(player, item);
         }
 

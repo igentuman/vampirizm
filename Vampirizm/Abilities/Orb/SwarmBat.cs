@@ -4,11 +4,8 @@ namespace Vampirizm.Abilities.Orb
 {
     internal enum BatState { Launch, Circle, Seek, Orbit, Dive, Return, Leave }
 
-    // Per-bat state on a summoned bat. Only the caster's client (the ZDO owner) steers it through BatSwarm;
-    // other clients see vanilla position and animation sync.
     internal sealed class SwarmBat : MonoBehaviour
     {
-        // A bat whose swarm stopped updating it (caster gone, swarm lost) despawns on its own.
         private const float OrphanTimeout = 3f;
         private ZNetView _view;
         private float _lastClaim;
@@ -38,7 +35,6 @@ namespace Vampirizm.Abilities.Orb
             _lastClaim = Time.time;
         }
 
-        // Runs on every client: each client simulates its own player's body, so each must drop bat-player contacts.
         private void Start()
         {
             Collider[] own = GetComponentsInChildren<Collider>(true);
@@ -65,7 +61,6 @@ namespace Vampirizm.Abilities.Orb
             _stateStart = Time.time;
         }
 
-        // Vanilla flying applies moveDir * fly speed, so the requested velocity is scaled into a unit move direction.
         internal void Steer(Vector3 velocity)
         {
             if (Character == null) return;

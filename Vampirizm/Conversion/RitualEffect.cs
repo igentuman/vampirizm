@@ -3,8 +3,6 @@ using Vampirizm.Abilities;
 
 namespace Vampirizm.Conversion
 {
-    // Cosmetic rune ritual, played on every client near the new vampire: a blood vortex gathers around
-    // the player under a swelling red glow, then a strike bursts a blood column and a shockwave ring.
     internal sealed class RitualEffect : MonoBehaviour
     {
         internal const string RitualRpc = "Vampirizm_Ritual";
@@ -28,14 +26,12 @@ namespace Vampirizm.Conversion
             view.Register(RitualRpc, sender => OnRitual(player, view, sender));
         }
 
-        // Called by the converting player's own client; the RPC also reaches that client.
         internal static void Broadcast(Player player)
         {
             var view = player.GetComponent<ZNetView>();
             if (view != null && view.IsValid() && view.IsOwner()) view.InvokeRPC(ZNetView.Everybody, RitualRpc);
         }
 
-        // Only the player's owner may start its ritual, so peers cannot spam effects on others.
         private static void OnRitual(Player player, ZNetView view, long sender)
         {
             if (player == null || !view.IsValid() || view.GetZDO().GetOwner() != sender) return;
@@ -70,7 +66,6 @@ namespace Vampirizm.Conversion
             if (!_struck)
             {
                 float charge = Mathf.Clamp01(elapsed / ChargeTime);
-                // A slow heartbeat flicker under the rising glow.
                 float pulse = 0.75f + 0.25f * Mathf.Sin(elapsed * 9f);
                 _light.intensity = ChargeLight * charge * charge * pulse;
                 if (elapsed >= ChargeTime) Strike();
@@ -90,7 +85,6 @@ namespace Vampirizm.Conversion
             if (settings != null) EffectSpawner.SpawnAll(settings.RuneStrikeEffects.Value, point, _local);
         }
 
-        // Blood drawn in from a wide ring, spiralling around the player and rising.
         private static void CreateVortex(Transform parent)
         {
             var particles = CreateSystem(parent, "Vortex");
@@ -109,10 +103,8 @@ namespace Vampirizm.Conversion
             shape.shapeType = ParticleSystemShapeType.Circle;
             shape.radius = 1.6f;
             shape.radiusThickness = 0.15f;
-            // The circle lies in the XY plane; turn it flat on the ground.
             shape.rotation = new Vector3(90f, 0f, 0f);
 
-            // Every axis of a velocity module must share one curve mode, so the zero axes are set explicitly.
             var velocity = particles.velocityOverLifetime;
             velocity.enabled = true;
             velocity.space = ParticleSystemSimulationSpace.Local;
@@ -131,11 +123,9 @@ namespace Vampirizm.Conversion
             particles.Play();
         }
 
-        // A fountain of blood shooting up from the player's feet.
         private static void CreateColumn(Transform parent)
         {
             var particles = CreateSystem(parent, "Column");
-            // A cone emits along its local Z; point it up.
             particles.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
             var main = particles.main;
             main.duration = 0.3f;
@@ -167,7 +157,6 @@ namespace Vampirizm.Conversion
             particles.Play();
         }
 
-        // A flat ring of blood mist racing outward along the ground.
         private static void CreateShockwave(Transform parent)
         {
             var particles = CreateSystem(parent, "Shockwave");
@@ -206,12 +195,10 @@ namespace Vampirizm.Conversion
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             var particles = go.AddComponent<ParticleSystem>();
-            // Stop before configuring: AddComponent can auto-play, and duration can't change while playing.
             particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var main = particles.main;
             main.loop = false;
             main.playOnAwake = false;
-            // Local space keeps the effect on the player if they step during the ritual.
             main.simulationSpace = ParticleSystemSimulationSpace.Local;
             go.GetComponent<ParticleSystemRenderer>().sharedMaterial = BloodSplashEffect.GetMaterial();
             return particles;

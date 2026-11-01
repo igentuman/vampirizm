@@ -6,18 +6,13 @@ using Vampirizm.Abilities.Orb;
 
 namespace Vampirizm.Items
 {
-    // Orb of Vampire: a one-handed item held in the palm. Cloned from the vanilla club only for the equip slot,
-    // drop physics and ItemDrop setup; the club model is replaced by a glowing blood orb. Casting is handled by
-    // OrbPatches/OrbCaster, never by a vanilla Attack.
     internal static class VampireOrb
     {
-        // Stable prefab ID; renaming it would delete crafted orbs from saves.
         internal const string PrefabName = "VampirizmOrb";
         internal const string Station = "piece_magetable";
         private const string BasePrefab = "Club";
         private const string MaterialSource = "SurtlingCore";
         private const float Diameter = 0.2f;
-        // Held position relative to the right-hand grip point; tune in-game so the orb rests in the palm.
         private static readonly Vector3 HeldOffset = new Vector3(0f, 0.04f, 0.02f);
         private static readonly Color Emission = new Color(0.85f, 0.04f, 0.06f, 1f);
 
@@ -38,7 +33,6 @@ namespace Vampirizm.Items
                 MinStationLevel = 2,
                 Weight = 1.5f,
                 Icons = new[] { ItemVisuals.LoadIcon("orb_of_vampire") },
-                // Upgrades use vanilla scaling: amountPerLevel * (quality - 1).
                 Requirements = new[]
                 {
                     new RequirementConfig("Ruby", 10, 5, true),
@@ -74,7 +68,6 @@ namespace Vampirizm.Items
             shared.m_blockPowerPerLevel = 0f;
             shared.m_deflectionForce = 0f;
             shared.m_toolTier = 0;
-            // The attacks only exist so input reaches Humanoid.StartAttack; the eitr value feeds the vanilla tooltip.
             shared.m_attack.m_attackEitr = Plugin.Instance.Settings.OrbBaseEitr.Value;
             shared.m_attack.m_attackStamina = 0f;
             if (string.IsNullOrEmpty(shared.m_secondaryAttack?.m_attackAnimation))
@@ -83,8 +76,6 @@ namespace Vampirizm.Items
             shared.m_secondaryAttack.m_attackStamina = 0f;
         }
 
-        // Replaces the club meshes and long colliders with a textured, glowing sphere. The orb sits under "attach",
-        // which vanilla VisEquipment instantiates in the hand, so the held and dropped item look the same.
         private static void BuildModel(GameObject prefab)
         {
             Material source = FindMaterial(prefab);
@@ -121,7 +112,6 @@ namespace Vampirizm.Items
             OrbGlow pulse = attach.gameObject.AddComponent<OrbGlow>();
             pulse.Setup(sphere.transform, light);
 
-            // One sphere collider keeps the dropped orb rolling and pickable.
             var drop = prefab.AddComponent<SphereCollider>();
             drop.center = prefab.transform.InverseTransformPoint(sphere.transform.position);
             drop.radius = Diameter * 0.5f / Mathf.Max(0.0001f, prefab.transform.lossyScale.x);
@@ -139,7 +129,6 @@ namespace Vampirizm.Items
             return null;
         }
 
-        // A vanilla material copy keeps the in-game shader and lighting; the swirl texture and red emission make it the orb.
         private static Material CreateMaterial(Material source)
         {
             Material material = source != null ? new Material(source) : new Material(Shader.Find("Standard"));

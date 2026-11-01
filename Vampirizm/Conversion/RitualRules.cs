@@ -4,7 +4,6 @@ namespace Vampirizm.Conversion
 {
     public enum RitualResult { Ok, Unavailable, AlreadyVampire, NotNight, BadWeather, NoOpenSky }
 
-    // Pure conditions for the vampire rune ritual: a clear night under the open sky.
     public static class RitualRules
     {
         public static RitualResult Check(bool canChange, bool isVampire, bool isNight, bool wetWeather,
@@ -18,7 +17,6 @@ namespace Vampirizm.Conversion
             return RitualResult.Ok;
         }
 
-        // Environment names are matched by case-insensitive keyword: "ThunderStorm" contains "Storm".
         public static bool IsBlocked(string environment, string[] blockedKeywords)
         {
             if (string.IsNullOrEmpty(environment) || blockedKeywords == null) return false;

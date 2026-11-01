@@ -2,18 +2,13 @@ using UnityEngine;
 
 namespace Vampirizm.Abilities
 {
-    // Short-lived blood streak behind a moving transform. Particles are placed by hand along the
-    // path travelled each frame: rate-over-distance emission never produced anything in game.
     internal static class DashTrailEffect
     {
         private const float Lifetime = 0.22f;
 
-        // Dash: a faint red haze, barely noticeable rather than a visible streak.
         internal static ParticleSystem Play(Transform player)
             => Play(player, Vector3.up * 0.8f, 0.8f, 10f, new Color(0.5f, 0.015f, 0.035f, 0.1f), false, false);
 
-        // scale multiplies particle size; perMetre is particle density along the path. Manual trails only emit
-        // when Step is called, so a trail attached to a procedurally posed bone samples the final pose.
         internal static ParticleSystem Play(Transform parent, Vector3 localOffset, float scale, float perMetre, Color tint, bool stretch, bool manual)
         {
             Material material = BloodSplashEffect.GetMaterial();
@@ -37,7 +32,6 @@ namespace Vampirizm.Abilities
             main.maxParticles = 512;
             main.gravityModifier = 0f;
 
-            // No automatic emission at all; the emitter places every particle.
             var emission = particles.emission;
             emission.enabled = false;
             var color = particles.colorOverLifetime;
@@ -54,7 +48,6 @@ namespace Vampirizm.Abilities
             renderer.sharedMaterial = material;
             if (stretch)
             {
-                // Slivers elongated along the direction of travel read as claw streaks.
                 renderer.renderMode = ParticleSystemRenderMode.Stretch;
                 renderer.lengthScale = 3f;
                 renderer.velocityScale = 0f;
@@ -112,12 +105,10 @@ namespace Vampirizm.Abilities
             if (!_hasLast) { _last = position; _hasLast = true; return; }
             Vector3 delta = position - _last;
             float length = delta.magnitude;
-            // Teleports and respawns restart the trail instead of drawing a streak across the world.
             if (length > 3f) { _last = position; _carry = 0f; return; }
             if (length < 0.0005f) return;
             Vector3 direction = delta / length;
             var emit = new ParticleSystem.EmitParams { startLifetime = Lifetime, startColor = Tint };
-            // Stretch mode orients along velocity; keep it tiny so streaks stay where they were drawn.
             if (Stretch) emit.velocity = direction * 0.2f;
             int emitted = 0;
             for (float along = Spacing - _carry; along <= length && emitted < 64; along += Spacing, ++emitted)

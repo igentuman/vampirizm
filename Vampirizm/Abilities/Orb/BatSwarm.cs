@@ -1,11 +1,11 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Vampirizm.Combat;
 using Vampirizm.Core;
 using Vampirizm.Feeding;
 
 namespace Vampirizm.Abilities.Orb
 {
-    // The caster's bats and their mode. Runs only on the caster's client, which owns every bat ZDO.
     internal sealed class BatSwarm
     {
         private const float LaunchTime = 0.45f;
@@ -42,7 +42,6 @@ namespace Vampirizm.Abilities.Orb
         internal SwarmMode Mode { get; private set; }
         internal float Remaining => Mode == SwarmMode.None ? 0f : Mathf.Max(0f, _endsAt - Time.time);
 
-        // A recast refreshes the duration and tops the circle up to the full bat count.
         internal void StartShield(int quality, Vector3 origin, Vector3 aim)
         {
             var settings = Plugin.Instance.Settings;
@@ -55,8 +54,6 @@ namespace Vampirizm.Abilities.Orb
             _player.Message(MessageHud.MessageType.TopLeft, refresh ? "$vampirizm_orb_shield_refresh" : "$vampirizm_orb_shield_on");
         }
 
-        // Shield bats become the swarm without new spawns; otherwise a fresh swarm bursts out of the orb.
-        // Without a target the bats fly along the aim and scatter away.
         internal void StartAttack(int quality, Vector3 origin, Vector3 aim, Character target)
         {
             var settings = Plugin.Instance.Settings;
@@ -84,7 +81,6 @@ namespace Vampirizm.Abilities.Orb
                 bat.Radius = Random.Range(2f, 3f);
                 bat.Height = Random.Range(-0.2f, 0.9f);
                 bat.Spin = (i % 2 == 0 ? 1f : -1f) * Random.Range(1.1f, 1.7f);
-                // Time to reach the target first, then dives ripple across the interval.
                 bat.NextDive = Time.time + 1.5f + OrbRules.FirstDiveDelay(i, active.Count, interval);
                 if (target == null) Leave(bat, Scatter(aim));
                 else if (convert) bat.SetState(BatState.Seek);
@@ -118,7 +114,6 @@ namespace Vampirizm.Abilities.Orb
             if (_bats.Count == 0) Finish();
         }
 
-        // The nearest ready shield bat takes the hit; each bat absorbs at most once per AbsorbCooldown.
         internal SwarmBat TakeHit()
         {
             if (Mode != SwarmMode.Shield) return null;
@@ -150,7 +145,6 @@ namespace Vampirizm.Abilities.Orb
             _ending = true;
         }
 
-        // Logout or unload: bats vanish at once.
         internal void Clear()
         {
             foreach (SwarmBat bat in _bats)
@@ -227,7 +221,6 @@ namespace Vampirizm.Abilities.Orb
             }
         }
 
-        // Bite on contact, or on dive timeout when still close; then back to the circle or the orbit.
         private void Dive(SwarmBat bat, float interval)
         {
             Character target = bat.DiveTarget;
@@ -256,7 +249,6 @@ namespace Vampirizm.Abilities.Orb
             bat.SetState(Mode == SwarmMode.Shield ? BatState.Circle : BatState.Orbit);
         }
 
-        // Hits are credited to the bat, so the victim fights back against the bats; the caster gets the skill.
         private void Bite(SwarmBat bat, Character target)
         {
             var settings = Plugin.Instance.Settings;
@@ -264,7 +256,8 @@ namespace Vampirizm.Abilities.Orb
             Vector3 direction = point - bat.Position;
             direction = direction.sqrMagnitude > 0.0001f ? direction.normalized : bat.transform.forward;
             var hit = new HitData();
-            hit.m_damage.m_pierce = settings.OrbBatDamage.Value;
+            hit.m_damage.m_pierce = settings.OrbBatDamage.Value *
+                VampireDamageRules.OrbMultiplier(_player.GetSkillLevel(global::Skills.SkillType.BloodMagic));
             hit.m_point = point;
             hit.m_dir = direction;
             hit.m_skill = global::Skills.SkillType.BloodMagic;
@@ -281,7 +274,6 @@ namespace Vampirizm.Abilities.Orb
             if (_target != null && OrbTargeting.IsValid(_player, _target)) _targetPoint = _target.GetCenterPoint();
             else
             {
-                // The ending keeps the last target's donor status when nothing is left to retarget.
                 Character next = OrbTargeting.Nearest(_player, _targetPoint, RetargetRange, false);
                 if (next == null)
                 {
@@ -295,7 +287,6 @@ namespace Vampirizm.Abilities.Orb
             if (Time.time >= _endsAt) EndAttack();
         }
 
-        // Bats bring blood home from a donor, otherwise they leave.
         private void EndAttack()
         {
             _ending = true;
@@ -338,7 +329,6 @@ namespace Vampirizm.Abilities.Orb
             return bat;
         }
 
-        // Fresh bats fan out of the orb before taking their places.
         private static void Launch(SwarmBat bat, Vector3 aim)
         {
             if (bat == null) return;
@@ -377,7 +367,6 @@ namespace Vampirizm.Abilities.Orb
             }
         }
 
-        // Each bat circles the target on its own radius, height and direction, with a gentle bob; none hovers in place.
         private Vector3 OrbitPoint(SwarmBat bat, float now)
         {
             float angle = bat.Phase + bat.Spin * now;

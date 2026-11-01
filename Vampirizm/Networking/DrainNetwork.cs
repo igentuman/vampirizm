@@ -1,16 +1,15 @@
 using HarmonyLib;
 using UnityEngine;
+using Vampirizm.Combat;
 using Vampirizm.Conversion;
 using Vampirizm.Core;
 using Vampirizm.Feeding;
+using Vampirizm.Skills;
 
 namespace Vampirizm.Networking
 {
     public enum DrainStatus { Ok, Rejected, TooFar, NotDonor, Dead, Busy, Stale, Expired }
 
-    // Feeding protocol. The victim owner is the single coordinator: it validates the request,
-    // deals the damage and replies with the blood actually produced. The vampire's own client
-    // adds blood and experience only for a confirmation matching its outstanding tick.
     internal static class DrainNetwork
     {
         internal const string DrainRpc = "Vampirizm_Drain";
@@ -48,16 +47,17 @@ namespace Vampirizm.Networking
 
         // ---- Vampire side: requests ----
 
-        internal static void RequestDrain(Character target, ZDOID attacker, int session, int tick)
+        internal static void RequestDrain(Character target, Player attacker, int session, int tick)
         {
             var package = new ZPackage();
-            package.Write(attacker);
+            package.Write(attacker.GetZDOID());
             package.Write(session);
             package.Write(tick);
+            package.Write(VampirismSkill.Level(attacker));
+            package.Write(attacker.GetSkillLevel(global::Skills.SkillType.BloodMagic));
             target.GetComponent<ZNetView>().InvokeRPC(DrainRpc, package);
         }
 
-        // Lets the victim go as soon as the vampire stops instead of waiting for the session timeout.
         internal static void RequestRelease(Character target, int session)
         {
             var view = target != null ? target.GetComponent<ZNetView>() : null;
@@ -77,13 +77,13 @@ namespace Vampirizm.Networking
 
         // ---- Victim owner side ----
 
-        // The sender must own the attacking player's ZDO, so peers cannot bite on behalf of others.
-        private static bool Authenticate(long sender, ZDOID attacker, Vector3 victimPosition, out ZDO attackerZdo)
+        private static bool Authenticate(long sender, ZDOID attacker, Character victim, out ZDO attackerZdo)
         {
             attackerZdo = ZDOMan.instance?.GetZDO(attacker);
             if (attackerZdo == null || attackerZdo.GetOwner() != sender || !attackerZdo.GetBool(VampireNetwork.VampireKey)) return false;
             float range = Plugin.Instance.Settings.BiteRange.Value + DistanceTolerance;
-            return (attackerZdo.GetPosition() - victimPosition).sqrMagnitude <= range * range;
+            Vector3 position = attackerZdo.GetPosition();
+            return (position - DrainTargeting.ClosestPoint(victim, position)).sqrMagnitude <= range * range;
         }
 
         private static void OnDrain(Character victim, long sender, ZPackage package)
@@ -93,7 +93,10 @@ namespace Vampirizm.Networking
             ZDOID attacker = package.ReadZDOID();
             int session = package.ReadInt();
             int tick = package.ReadInt();
-            DrainStatus status = Drain(victim, view, sender, attacker, session, tick, out float blood, out bool xpAllowed, out bool died);
+            float vampirismLevel = package.ReadSingle();
+            float bloodMagicLevel = package.ReadSingle();
+            DrainStatus status = Drain(victim, view, sender, attacker, session, tick, vampirismLevel, bloodMagicLevel,
+                out float blood, out bool xpAllowed, out bool died);
             var reply = new ZPackage();
             reply.Write(session);
             reply.Write(tick);
@@ -105,6 +108,7 @@ namespace Vampirizm.Networking
         }
 
         private static DrainStatus Drain(Character victim, ZNetView view, long sender, ZDOID attacker, int session, int tick,
+            float vampirismLevel, float bloodMagicLevel,
             out float blood, out bool xpAllowed, out bool died)
         {
             blood = 0f;
@@ -112,7 +116,7 @@ namespace Vampirizm.Networking
             died = false;
             var settings = Plugin.Instance.Settings;
             if (victim.IsDead() || victim.GetHealth() <= 0f) return DrainStatus.Dead;
-            if (!Authenticate(sender, attacker, victim.transform.position, out ZDO attackerZdo))
+            if (!Authenticate(sender, attacker, victim, out ZDO attackerZdo))
             {
                 ZDO zdo = ZDOMan.instance?.GetZDO(attacker);
                 return zdo != null && zdo.GetOwner() == sender && zdo.GetBool(VampireNetwork.VampireKey) ? DrainStatus.TooFar : DrainStatus.Rejected;
@@ -121,34 +125,31 @@ namespace Vampirizm.Networking
 
             var state = DrainVictim.Ensure(victim);
             float interval = settings.BiteInterval.Value;
-            // One tick of slack absorbs network jitter at the session limit.
             int maxTicks = DrainRules.SessionTicks(settings.BiteMaxDuration.Value, interval) + 1;
             DrainVerdict verdict = state.Ledger.Accept(sender, session, tick, Time.time, Timeout(interval), maxTicks);
             if (verdict != DrainVerdict.Accepted)
                 return verdict == DrainVerdict.Busy ? DrainStatus.Busy : verdict == DrainVerdict.Stale ? DrainStatus.Stale : DrainStatus.Expired;
             state.Held = DonorRegistry.CanHold(victim);
             bool batBite = attackerZdo.GetBool(VampireNetwork.BatFormKey);
-            // A held victim is lifted to the vampire's mouth; a bat cannot carry it.
-            state.SetGlue(state.Held && !batBite ? attacker : ZDOID.None);
-            // The claim tick grabs the victim at once; damage comes at the end of each interval.
+            state.SetGlue(state.Held && !batBite && DrainRules.CanLift(DonorRegistry.PrefabId(victim)) ? attacker : ZDOID.None);
             if (tick <= DrainRules.ClaimTick) return DrainStatus.Ok;
 
             float before = victim.GetHealth();
             var hit = new HitData();
             float requestedDamage = batBite ? settings.BatBiteDamage.Value : settings.BiteDamage.Value;
+            requestedDamage *= VampireDamageRules.DrainMultiplier(vampirismLevel, bloodMagicLevel);
+            requestedDamage *= SacrificeBonusRules.Multiplier(VampireNetwork.Bonus(attackerZdo, "drain_damage_percent"));
             hit.m_damage.m_damage = DrainRules.DealtDamage(requestedDamage, before);
             hit.m_attacker = attacker;
             hit.m_hitType = HitData.HitType.PlayerHit;
             hit.m_point = victim.GetCenterPoint();
             hit.m_dir = (victim.transform.position - ZDOMan.instance.GetZDO(attacker).GetPosition()).normalized;
             victim.Damage(hit);
-            // The local owner handles its own RPC synchronously, so the health change is already applied.
             float dealt = Mathf.Max(0f, before - victim.GetHealth());
             blood = batBite
                 ? settings.BatBiteBlood.Value * Mathf.Clamp01(dealt / Mathf.Max(0.1f, requestedDamage))
                 : DrainRules.Blood(dealt, settings.BloodPerDamage.Value);
 
-            // Experience stops once a creature has given more than its maximum health in total.
             ZDO victimZdo = view.GetZDO();
             float drained = victimZdo.GetFloat(DrainedKey) + dealt;
             victimZdo.Set(DrainedKey, drained);
@@ -172,7 +173,7 @@ namespace Vampirizm.Networking
             if (Plugin.Instance == null || victim != Player.m_localPlayer) return;
             ZDOID attacker = package.ReadZDOID();
             string attackerName = package.ReadString();
-            BiteConversionResult result = Authenticate(sender, attacker, victim.transform.position, out _)
+            BiteConversionResult result = Authenticate(sender, attacker, victim, out _)
                 ? VampireConversion.AcceptBite(victim, attackerName)
                 : BiteConversionResult.Rejected;
             var reply = new ZPackage();
@@ -215,11 +216,8 @@ namespace Vampirizm.Networking
         }
     }
 
-    // Owner-only feeding state of a victim. Holding expires with the session, so a lost vampire
-    // never leaves the creature's AI disabled.
     internal sealed class DrainVictim : MonoBehaviour
     {
-        // The victim's center is pulled in front of the vampire's face, sideways, just clear of its body.
         private const float MouthHeight = 1.45f;
         private const float BodyGap = 0.05f;
         private const float PullRate = 6f;
@@ -254,7 +252,6 @@ namespace Vampirizm.Networking
             _vampire = null;
         }
 
-        // From Character.CustomFixedUpdate, after vanilla motion: overrides this step's position and velocity.
         internal void FixedStep(float dt)
         {
             if (!Held || _glueTo.IsNone() || _character == null || _view == null || !_view.IsOwner()) return;
@@ -274,7 +271,6 @@ namespace Vampirizm.Networking
             CapsuleCollider capsule = _character.GetCollider();
             Vector3 scale = transform.lossyScale;
             Vector3 center = capsule != null ? Vector3.Scale(capsule.center, scale) : Vector3.up * 0.5f;
-            // Held sideways, so the depth toward the vampire is the capsule's width, not its length.
             float halfWidth = capsule == null ? 0.3f : (capsule.direction == 0 ? capsule.height * 0.5f : capsule.radius) * scale.x;
 
             Quaternion rotation = Quaternion.LookRotation(Vector3.Cross(Vector3.up, forward));

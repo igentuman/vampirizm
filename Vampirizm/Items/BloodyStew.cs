@@ -6,10 +6,8 @@ using UnityEngine;
 
 namespace Vampirizm.Items
 {
-    // The serpent stew bowl, tinted blood-red; placeable in the world like a feast.
     internal static class BloodyStew
     {
-        // Stable prefab ID used by inventories and saved food entries.
         internal const string PrefabName = "VampirizmBloodyStew";
         internal const float Blood = 35f;
         internal const float Duration = 25f * 60f;

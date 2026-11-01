@@ -7,10 +7,8 @@ using UnityEngine;
 
 namespace Vampirizm.Items
 {
-    // The vampire rune: a tinted clone of the vanilla stone with an embedded icon.
     internal static class VampireRune
     {
-        // Stable prefab ID; renaming it would delete crafted runes from saves.
         internal const string PrefabName = "VampirizmRune";
         private const string IconResource = "Vampirizm.Assets.vampire_rune.png";
         private static readonly Color Tint = new Color(0.35f, 0.05f, 0.07f, 1f);
@@ -61,7 +59,6 @@ namespace Vampirizm.Items
             }
         }
 
-        // New material instances: the vanilla stone keeps its own look.
         private static void ApplyTint(GameObject prefab)
         {
             foreach (Renderer renderer in prefab.GetComponentsInChildren<Renderer>(true))

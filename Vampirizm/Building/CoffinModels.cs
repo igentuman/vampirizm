@@ -31,14 +31,11 @@ namespace Vampirizm.Building
         public int[] triangles;
     }
 
-    // Blender exports a small, triangulated mesh format, so no Unity editor or asset bundle is required.
-    // Meshes and textures are embedded in the DLL; placed pieces share the prefab's immutable assets.
     internal static class CoffinModels
     {
         internal static void Build(GameObject prefab, string asset, CoffinBed coffin)
         {
             WearNTear wear = prefab.GetComponent<WearNTear>();
-            // The first renderer on a vanilla bed can be its snow overlay. Use the intact wood model.
             Renderer intact = wear.m_new != null ? wear.m_new.GetComponentInChildren<Renderer>(true) : null;
             Material source = intact != null ? intact.sharedMaterial : null;
             LODGroup[] oldLods = prefab.GetComponentsInChildren<LODGroup>(true);
@@ -103,8 +100,6 @@ namespace Vampirizm.Building
                 throw;
             }
 
-            // Keep the cloned bed intact until the replacement has been built successfully.
-            // If mesh construction fails, the caller can still register a usable bed-shaped fallback.
             foreach (LODGroup lod in oldLods) UnityEngine.Object.DestroyImmediate(lod);
             foreach (Renderer renderer in oldRenderers) UnityEngine.Object.DestroyImmediate(renderer);
             foreach (MeshFilter filter in oldFilters) UnityEngine.Object.DestroyImmediate(filter);
@@ -124,7 +119,6 @@ namespace Vampirizm.Building
             material.mainTexture = ItemVisuals.LoadTexture("tex_coffin_" + name);
             material.mainTextureScale = Vector2.one;
             material.mainTextureOffset = Vector2.zero;
-            // Remove the cloned bed's straw/wood auxiliary maps; they don't match our UVs.
             foreach (string property in new[] { "_BumpMap", "_MetallicGlossMap", "_EmissionMap", "_MossTex" })
                 if (material.HasProperty(property)) material.SetTexture(property, null);
             material.DisableKeyword("_NORMALMAP");
@@ -147,8 +141,6 @@ namespace Vampirizm.Building
         {
             Vector2[] outline = { new Vector2(-.33f, -1.15f), new Vector2(.33f, -1.15f), new Vector2(.60f, .48f),
                 new Vector2(.42f, 1.15f), new Vector2(-.42f, 1.15f), new Vector2(-.60f, .48f) };
-            // A solid floor and six thin sides leave the sleeping cavity hollow. No moving lid collider
-            // can catch the waking player or obstruct the vanilla detach/respawn point.
             BoxCollider floor = Child("coffin_floor", root).AddComponent<BoxCollider>();
             floor.center = new Vector3(0f, .15f, 0f);
             floor.size = new Vector3(.68f, .30f, 2.3f);

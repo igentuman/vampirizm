@@ -5,6 +5,7 @@ namespace Vampirizm.Networking
 {
     internal static class VampireNetwork
     {
+        private const string BonusPrefix = "com.igentuman.vampirizm.sacrifice.";
         internal const string BloodRageKey = "com.igentuman.vampirizm.bloodrage";
         internal const string VampireKey = "com.igentuman.vampirizm.vampire";
         internal const string BloodKey = "com.igentuman.vampirizm.blood";
@@ -14,7 +15,6 @@ namespace Vampirizm.Networking
         internal const string DrinkTargetKey = "com.igentuman.vampirizm.drinktarget";
         private static readonly KeyValuePair<int, int> DrinkTargetHash = ZDO.GetHashZDOID(DrinkTargetKey);
 
-        // Cosmetic only: tells every client whom this vampire is drinking from, for the blood splats and sound.
         internal static void SetDrinkTarget(ZNetView view, ZDOID target)
         {
             if (view == null || !view.IsValid() || !view.IsOwner()) return;
@@ -55,12 +55,29 @@ namespace Vampirizm.Networking
             return view != null && view.IsValid() && view.GetZDO().GetBool(InvisibleKey);
         }
 
-        // The owning player publishes a passive snapshot through the existing ZDO.
-        // This is not an RPC that grants blood or authorizes a feeding session.
+        internal static float Bonus(Player player, string stat)
+        {
+            if (player == Player.m_localPlayer) return player.GetComponent<VampireController>()?.Bonus(stat) ?? 0;
+            return Bonus(player?.GetComponent<ZNetView>()?.GetZDO(), stat);
+        }
+        internal static float Bonus(ZDO zdo, string stat)
+        {
+            if (zdo == null || !zdo.GetBool(VampireKey) || Plugin.Instance == null || !SacrificeBonusRules.Stats.Contains(stat)) return 0;
+            float value = zdo.GetFloat(BonusPrefix + stat);
+            if (!BloodRules.IsFinite(value) || value < 0) return 0;
+            Plugin.Instance.AltarSettings.Current.Progression.Caps.TryGetValue(stat, out var cap);
+            return System.Math.Min(value, cap ?? 100000);
+        }
+
         internal static void Publish(ZNetView view, VampireState state, float level)
         {
             if (!view.IsValid() || !view.IsOwner()) return;
             ZDO zdo = view.GetZDO();
+            foreach (string stat in SacrificeBonusRules.Stats)
+            {
+                float bonus = state.IsVampire ? state.Sacrifices.Bonus(stat) : 0;
+                if (zdo.GetFloat(BonusPrefix + stat) != bonus) zdo.Set(BonusPrefix + stat, bonus);
+            }
             if (zdo.GetBool(VampireKey) != state.IsVampire) zdo.Set(VampireKey, state.IsVampire);
             if (zdo.GetFloat(BloodKey) != state.Blood) zdo.Set(BloodKey, state.Blood);
             if (zdo.GetFloat(LevelKey) != level) zdo.Set(LevelKey, level);

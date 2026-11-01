@@ -6,8 +6,6 @@ using UnityEngine;
 
 namespace Vampirizm.Items
 {
-    // Prepared vampire foods share the same blood feeding path as Bloody Stew.
-    // Each clones a matching vanilla prefab for its world model, tinted blood-red, and can be placed like a feast.
     internal static class VampireFoods
     {
         internal const string JerkyId = "VampirizmCrimsonJerky";
@@ -19,17 +17,13 @@ namespace Vampirizm.Items
         private sealed class Definition
         {
             internal string Id, Name, Description, Icon, Station;
-            // Vanilla prefab whose world model (and drop physics) the item clones. Textures maps the
-            // model's vanilla texture names to embedded blood variants; Tint is only the fallback.
             internal string Model;
             internal Color Tint;
             internal KeyValuePair<string, string>[] Textures;
             internal float Blood;
             internal string[] Ingredients;
             internal int[] Amounts;
-            // Skills raised by SkillBonus while the food stays in the food list.
             internal global::Skills.SkillType[] Buffs;
-            // Max eitr added and eitr regen fraction (0.2 = +20%) while the food stays in the food list.
             internal float Eitr, EitrRegen;
         }
 
@@ -63,7 +57,6 @@ namespace Vampirizm.Items
         internal static float BloodFor(string id) => Get(id)?.Blood ?? 0f;
         internal static bool IsFoodId(string id) => Get(id) != null;
 
-        // Vanilla removes a food entry once it burns out, so only undepleted foods count.
         internal static float SkillLevelBonus(Player player, global::Skills.SkillType skill)
         {
             float bonus = 0f;
@@ -82,7 +75,6 @@ namespace Vampirizm.Items
             return bonus;
         }
 
-        // Fractions from different foods add up: two +20% foods give +40%.
         internal static float EitrRegenBonus(Player player)
         {
             float bonus = 0f;

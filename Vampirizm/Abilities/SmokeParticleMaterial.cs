@@ -2,7 +2,6 @@ using UnityEngine;
 
 namespace Vampirizm.Abilities
 {
-    // Shared wispy texture and transparent material for transformation and summon fog.
     internal static class SmokeParticleMaterial
     {
         private static Material _smokeMaterial;
@@ -10,8 +9,6 @@ namespace Vampirizm.Abilities
         internal static Material GetMaterial()
         {
             if (_smokeMaterial != null) return _smokeMaterial;
-            // Borrow a shader shipped by Valheim, but replace the blood material's cutout/depth
-            // settings below: retaining them turns even a soft alpha texture into solid discs.
             Material source = BloodSplashEffect.GetMaterial();
             if (source == null) return null;
             const int resolution = 128;
@@ -27,7 +24,6 @@ namespace Vampirizm.Abilities
             {
                 float u = x / (resolution - 1f);
                 float v = y / (resolution - 1f);
-                // Warp the falloff and vary density at two scales to break up the round silhouette.
                 float offsetX = (Mathf.PerlinNoise(u * 3f + 7f, v * 3f + 13f) - 0.5f) * 0.3f;
                 float offsetY = (Mathf.PerlinNoise(u * 3f + 23f, v * 3f + 5f) - 0.5f) * 0.3f;
                 float radius = new Vector2((u - 0.5f) * 2f + offsetX, (v - 0.5f) * 2f + offsetY).magnitude;
@@ -43,7 +39,6 @@ namespace Vampirizm.Abilities
             _smokeMaterial = new Material(source) { name = "VampirizmSmoke", mainTexture = texture };
             _smokeMaterial.mainTextureScale = Vector2.one;
             _smokeMaterial.mainTextureOffset = Vector2.zero;
-            // Standard particle Fade mode: preserve fractional texture and vertex alpha.
             _smokeMaterial.SetFloat("_Mode", 2f);
             _smokeMaterial.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
             _smokeMaterial.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);

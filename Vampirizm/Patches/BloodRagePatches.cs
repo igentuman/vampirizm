@@ -8,7 +8,6 @@ namespace Vampirizm.Patches
     [HarmonyPatch]
     internal static class BloodRagePatches
     {
-        // After AbilityPatches suppresses dash inputs, before BitePatches routes feeding.
         [HarmonyPrefix, HarmonyPriority(Priority.High), HarmonyPatch(typeof(Player), nameof(Player.SetControls))]
         private static void BeforeControls(Player __instance, ref Vector3 movedir, ref bool attack, ref bool attackHold,
             ref bool secondaryAttack, ref bool secondaryAttackHold, ref bool block, ref bool blockHold,
@@ -24,7 +23,6 @@ namespace Vampirizm.Patches
             movedir = Vector3.zero;
         }
 
-        // Let vanilla gate interactions, guardian powers and queued dodges during the commitment.
         [HarmonyPostfix, HarmonyPatch(typeof(Player), nameof(Player.InAttack))]
         private static void AfterInAttack(Player __instance, ref bool __result)
         {
@@ -40,8 +38,6 @@ namespace Vampirizm.Patches
             return false;
         }
 
-        // Vanilla look-at fades out slowly on the owner and stays enabled on observers (they have no
-        // native Attack). Remove its camera-driven torso twist while our primary pose owns the rig.
         [HarmonyPrefix, HarmonyPatch(typeof(CharacterAnimEvent), "UpdateLookat")]
         private static bool BeforeLookAt(Character ___m_character, Animator ___m_animator, ref float ___m_lookAtWeight)
         {
@@ -52,7 +48,6 @@ namespace Vampirizm.Patches
             return false;
         }
 
-        // Covers queued vanilla controls, controller paths and other mods calling StartAttack directly.
         [HarmonyPrefix, HarmonyPriority(Priority.First), HarmonyPatch(typeof(Humanoid), nameof(Humanoid.StartAttack))]
         private static bool BeforeAttack(Humanoid __instance, ref bool __result)
         {
@@ -80,8 +75,6 @@ namespace Vampirizm.Patches
             if (rage?.Active == true && rage.Combat.Blocker != null) __result = rage.Combat.Blocker;
         }
 
-        // Primary footwork: write the step velocity after vanilla walking has queued its braking change,
-        // the same seam the shipped Dash uses. (A postfix on the tiny private ApplyRootMotion never fired.)
         [HarmonyPostfix, HarmonyPatch(typeof(Character), "UpdateWalking")]
         private static void AfterWalking(Character __instance, float dt)
         {
@@ -89,7 +82,6 @@ namespace Vampirizm.Patches
                 __instance.GetComponent<VampireController>()?.BloodRage?.Combat.PrimaryStep(dt);
         }
 
-        // Secondary propulsion runs for airborne characters too, after vanilla walking/gravity.
         [HarmonyPostfix, HarmonyPatch(typeof(Character), nameof(Character.CustomFixedUpdate))]
         private static void AfterPhysics(Character __instance, float dt)
         {
@@ -97,7 +89,6 @@ namespace Vampirizm.Patches
                 __instance.GetComponent<VampireController>()?.BloodRage?.Combat.FixedStep(dt);
         }
 
-        // Vanilla broadcasts this trigger to the owner and observers for successful jumps.
         [HarmonyPostfix, HarmonyPatch(typeof(ZSyncAnimation), "RPC_SetTrigger")]
         private static void AfterAnimationTrigger(ZSyncAnimation __instance, string name)
         {
@@ -105,8 +96,6 @@ namespace Vampirizm.Patches
             __instance.GetComponentInParent<Player>()?.GetComponent<VampireController>()?.BloodRage?.OnJump();
         }
 
-        // Vanilla melee hit stop: Attack.DoMeleeAttack -> Character.FreezeFrame -> this RPC on every peer.
-        // Rage claws drive their own clocks, so pause them alongside the animator the RPC just froze.
         [HarmonyPostfix, HarmonyPatch(typeof(Character), "RPC_FreezeFrame")]
         private static void AfterFreezeFrame(Character __instance, float duration)
         {
@@ -118,7 +107,6 @@ namespace Vampirizm.Patches
         {
             if (!(___m_character is Player player) || player != Player.m_localPlayer ||
                 !BloodRageEffect.IsActive(player) || jump.y <= 0f) return;
-            // Height is proportional to launch speed squared; keep horizontal momentum intact.
             jump.y *= Mathf.Sqrt(1.25f);
         }
     }

@@ -25,8 +25,6 @@ namespace Vampirizm.Patches
                 player.GetComponent<VampireController>()?.Invisibility?.BeforeEquipmentUpdate();
         }
 
-        // Character.CustomFixedUpdate calls SetVisible(HasOwner) every physics tick.
-        // Combine concealment with that decision so vanilla cannot undo remote hiding.
         [HarmonyPrefix, HarmonyPatch(typeof(Character), "SetVisible")]
         private static void BeforeSetVisible(Character __instance, ref bool visible)
         {
@@ -34,14 +32,12 @@ namespace Vampirizm.Patches
                 visible = false;
         }
 
-        // Add a controller to remote players too; their ZDO state drives this client's rendering.
         [HarmonyPostfix, HarmonyPatch(typeof(Character), "Awake")]
         private static void AfterCharacterAwake(Character __instance)
         {
             if (__instance is Player player) VampireController.Ensure(player);
         }
 
-        // Any visible action breaks concealment. Damage received is handled in DamagePatches.
         [HarmonyPrefix, HarmonyPatch(typeof(Humanoid), nameof(Humanoid.UseItem))]
         private static void BeforeUseItem(Humanoid __instance)
         {
@@ -98,8 +94,6 @@ namespace Vampirizm.Patches
         private static bool BeforeSetMonsterTarget(Character attacker)
             => !(attacker is Player player) || !VampireNetwork.IsInvisible(player);
 
-        // Drop old aggro immediately: merely suppressing fresh sight and hearing would leave
-        // monsters walking to the last known position of a player they had already spotted.
         [HarmonyPostfix, HarmonyPatch(typeof(MonsterAI), nameof(MonsterAI.UpdateAI))]
         private static void AfterMonsterAi(MonsterAI __instance)
         {

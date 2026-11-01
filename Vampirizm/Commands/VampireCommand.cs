@@ -14,10 +14,6 @@ namespace Vampirizm.Commands
         internal static void Register()
         {
             var command = new VampireCommand();
-            // Valheim 1.0.17 adds hideBehindDevCommands to the constructor.
-            // Jotunn 2.29.2's CommandManager only recognizes the old signature.
-            // hideBehindDevCommands only hides it from help/autocomplete; Run enforces devcommands.
-            // isCheat is not used: it requires being the server and marks the profile as cheated.
             new Terminal.ConsoleCommand(command.Name, command.Help,
                 (Terminal.ConsoleEvent)(args => command.Run(args.Args.Skip(1).ToArray(), args.Context)),
                 hideBehindDevCommands: true, optionsFetcher: command.CommandOptionList);

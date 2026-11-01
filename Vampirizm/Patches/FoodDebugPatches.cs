@@ -3,7 +3,6 @@ using HarmonyLib;
 
 namespace Vampirizm.Patches
 {
-    // TEMPORARY diagnostics for the vampire food slot bug. Remove once fixed.
     [HarmonyPatch]
     internal static class FoodDebugPatches
     {

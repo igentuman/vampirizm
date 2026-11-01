@@ -1,6 +1,6 @@
 # Vampirizm
 
-A vampirism mod for Valheim. Become a vampire, give up food, live on blood, hide from the sun, and level up the **Vampirism** skill to unlock a dash, invisibility and a bat form.
+A vampirism mod for Valheim. Become a vampire, give up food, live on blood, hide from the sun, and level up the **Vampirism** skill to unlock a dash, Blood Rage, invisibility and a bat form. Make **Blood Altar sacrifices** to boost your character's stats permanently.
 
 New to the mod? Read the simple **[Player Guide](PLAYER_GUIDE.md)**.
 
@@ -30,7 +30,9 @@ New to the mod? Read the simple **[Player Guide](PLAYER_GUIDE.md)**.
   - **Invisibility** (level 25): mobs and bosses ignore you and other players can't see you.
   - **Bat form** (level 50): fly as a bat and bite from the air.
 - **Orb of Vampire.** A craftable one-handed orb that summons blood bats: a swarm that bites the creature you aim at and brings back blood, or a circle of bats that guards you and takes creature hits. Costs eitr, uses Blood magic.
+- **Blood Altar sacrifices.** Offer trophies, pay gold and sacrifice a nearby feeding donor to earn permanent character stat bonuses. Progress stays with your character across deaths and worlds; server settings control recipes, prices and rewards.
 - **Bats are friendly.** Cave bats never attack vampires, even when hit. Vampires can still kill them.
+- **Halloween serpent.** Once per world, the first alerted sea serpent becomes the **Serpent King**. The saved `spawned_serpent_king` world flag prevents any further transformations, including after reloads or the King's death. The King uses the native bossbar, regenerates **5 HP per second**, and never despawns from daylight, event expiry or player distance; it persists until killed. On its first alert, it rises and roars, grows to twice its normal size and gains twice its normal HP (preserving its health percentage). Two skinned necks and heads branch from its body and mirror the main head's animation and direction. The normal bite keeps its vanilla damage; the left head uses Fader's flamebreath particles to poison targets and the right adds Moder's frost breath to freeze them, each with an independent 60-second cooldown. Each breath applies its status for 10 seconds and deals 7 HP per second (70 HP total before resistance and difficulty modifiers), with no initial boss damage. Frost retains the native freezing slow. Repeated hits refresh the matching status; poison and frost can coexist. Both breaths use the serpent's rise-and-roar animation before firing. Transformation and cooldowns survive world reloads. Custom scream audio replaces alert and taunt roars, with a separate death sound; both WAV files are embedded in the mod DLL.
 - **Rebindable controls** on Valheim's Controls tab, plus optional gamepad buttons.
 - **English and Russian** localization.
 - **Server-synced settings.** Gameplay settings come from the server (via Jotunn), so every player uses the same rules.
@@ -39,9 +41,9 @@ New to the mod? Read the simple **[Player Guide](PLAYER_GUIDE.md)**.
 
 1. Install [BepInEx 5](https://valheim.thunderstore.io/package/denikson/BepInExPack_Valheim/) (tested with 5.4.23.3).
 2. Install [Jotunn 2.30.2](https://github.com/Valheim-Modding/Jotunn/releases/tag/v2.30.2).
-3. Copy `Vampirizm.dll` into `BepInEx/plugins/Vampirizm/`.
+3. Copy `Vampirizm.dll`, `YamlDotNet.dll` and `THIRD-PARTY-NOTICES.md` into `BepInEx/plugins/Vampirizm/`.
 
-The server and all clients must run the same Vampirizm version, and Jotunn checks this when you connect. The mod has been tested with Valheim 1.0.17.
+The server and all clients must run the same Vampirizm version, and Jotunn checks this when you connect. The mod was previously tested with Valheim 1.0.17; isolated headless blood altar checks also pass on l-1.0.20. Rendered two-client altar acceptance remains pending.
 
 ## How to play
 
@@ -101,14 +103,16 @@ Each vampire food has its own world model: a matching vanilla dish with a custom
 
 **Placing food in the world.** Bloody stew and the five vampire foods can be placed like vanilla feasts: equip the vanilla **Serving Tray** and pick the dish from its **Food** tab (it consumes one item from the inventory). A placed dish is eaten in the world with **Use** — only a vampire can eat it, and it grants the same blood as drinking it from the inventory. Removing it with the Serving Tray returns the item.
 
+**Bloody Wine** (`VampirizmBloodyWine`) is crafted directly at the mead cauldron (`piece_MeadCauldron`, level 1): **Sap ×1 + GiantBloodSack ×1 + ProustitePowder ×1 → one wine**. Use it from the inventory or hotbar like a mead; it occupies no food slot and uses a shared 128×128 wineglass icon for the item and status effect. For **15 minutes**, it grants **+20 Run**, **+15 Blood magic**, **+100 maximum eitr**, and restores **1 HP and 1 eitr per second**, plus **1 blood per second for vampires**. These are flat regeneration additions, capped by the respective resource capacities; blood regeneration grants no feeding XP and normal passive blood drain still applies. Ordinary characters can drink it too. Vampires can drink it even when generic meads are disabled. The normal mead check prevents another drink while the effect is active. It reuses a vanilla mead drop model.
+
 ### Biting
 
-To bite, have nothing in your hands (no weapon, shield or torch). Look at a creature within 2.5 m and **press the secondary attack** once. The whole bite then plays out by itself and always takes 2 seconds.
+To bite, have nothing in your hands (no weapon, shield or torch). Look toward a creature within 1 m of your body and **press the secondary attack** once. Reach is measured between the bodies, so large creatures remain biteable. The closest eligible target inside a forward 45° cone (±22.5° from your look direction) is selected, even if you are hovering over a farther creature. The whole bite then plays out by itself and always takes 2 seconds.
 
 - **How it works.**
-  - While you bite, you hold still and face the victim, raising both hands to your face (the `cry` emote, stretched over the whole bite).
-  - At the end of every second the victim takes 6 damage, which armor does not reduce, and you gain 1.5 blood per point of damage. Nothing is dealt at the moment you bite; the last hit lands when the bite ends.
-  - Most donors are lifted up to your mouth and held there while you drink. Large donors and bat bites stay where they are.
+  - You move toward the victim with a smooth 0.18-second mini dash that stops short of its body and respects obstacles. Then you hold still and face the victim, raising both hands to your face (the `cry` emote, stretched over the whole bite).
+  - At the end of every second the victim takes 6 base damage, multiplied by Vampirism (×1–5) and Blood magic (×1–2). Armor does not reduce it, and you gain 1.5 blood per point of damage actually dealt. Nothing is dealt at the moment you bite; the last hit lands when the bite ends.
+  - Only boars, necks and hares are lifted up to your mouth while you drink. Other donors keep their normal height. Immobilization still follows the no-hold donor list, and bat bites never lift victims.
   - Small blood splats spray from the victim and a leech bite sound plays while you drink. Other players see and hear it too.
 - **When it stops.** The bite ends after 2 seconds. If your blood bar fills earlier, draining stops but the bite still plays out. It ends early only when:
   - you are staggered or take a big hit
@@ -155,6 +159,57 @@ Vampires can claim and sleep in two coffins, built with the hammer under **Furni
 
 Coffins retain bed ownership, respawning, shelter/fire checks and the normal sleep cooldown. Blood is restored once when a living vampire wakes from an actual sleep, capped at blood capacity; simply lying down and getting up grants nothing. Both use the Bed comfort group, so their comfort does not stack with other beds. The wooden coffin has no lid; the vampire coffin's iron-trimmed lid closes while occupied and opens when vacated, including for remote players. The original models, textures, rendered icons and Blender generation script are in `Vampirizm/Assets/Coffins/` (see its README).
 
+### Blood altar
+
+Build a **Blood altar** under **Hammer → Crafting** for **10 Stone, 5 Ruby,
+4 Surtling cores and 1 Vampire rune**. Saved `blood_altar` pieces upgrade in place.
+The altar is a sacrificial table with item-on-hover interaction and no workbench UI,
+repair service, station radius, roof/fire requirement or item recipes.
+
+1. Use an entire stack of **1–10 configured non-boss trophies** on an empty altar.
+2. The same vampire pays the displayed price with **Coins**. Partial stacks work;
+   excess coins stay in the inventory.
+3. That vampire kills **one eligible feeding donor within 2 m** of the altar's
+   ground-level centre. One death completes the whole trophy batch. Helpers,
+   players, bosses, tame animals and environmental/uncredited deaths do not count.
+4. A five-second ritual lifts the visible model, draws blood motes toward the chest
+   and awards permanent progression. The physical root stays grounded and vampire
+   actions are locked during the presentation.
+
+The lifetime allowance is **ten completed trophies per trophy type per character**,
+across altars and worlds. Overlarge stacks are rejected intact; split them first.
+Only one unfinished offering may be reserved by a character. Boar trophies grant
++0.2% run speed each (50 gold), deer +0.5% jump height (50 gold), and leech +0.5%
+drain damage (100 gold). Other recipes grant flat resources, regeneration,
+typed damage/resistance, parry power or swim speed. Bonuses stack with equipment,
+food, skills and temporary effects; resistance adds percentage points after normal
+resistance, so 50% from a mead plus 10 altar points gives 60% protection.
+
+Counts, numeric bonuses and receipts survive death, cure, reconversion and world
+changes. Cure disables bonuses until reconversion. Offering prices/rewards freeze
+at acceptance. Unfinished offerings and partial gold persist in the original world.
+**Shift + Use** cancels an uncommitted offering; destruction creates a persistent
+recovery record. Returns wait for inventory space and the original recipient. Return
+to the original world/area to reconcile an unfinished offering before starting another.
+A committed donor death is never refunded, and reward retries use receipts to avoid
+awarding twice. Separate character/world rollbacks or forced shutdowns across a save
+boundary cannot be made atomic; back up both together.
+
+The server controls `BepInEx/config/com.igentuman.vampirizm.blood_altar.yaml`.
+It is created only when absent, takes effect after restart, and overrides client
+settings for that server session. Invalid local files are preserved and fall back
+to embedded defaults; invalid server snapshots disconnect the client. The bundled
+`blood_altar.defaults.yaml` contains 61 explicit recipes. On the tested stock l-1.0.20
+server, 58 are enabled: two have unverified drop sources and the hatchling trophy
+also appears in a boss drop table. Unavailable optional
+prefabs, boss drops and unverified drop sources are disabled; uncovered trophies
+are logged for explicit configuration. `count_key` aliases preserve a trophy's
+lifetime allowance after a prefab rename. Editing recipes changes future offerings,
+not previously earned values.
+
+The FBX model, textures and hammer icon remain embedded in the DLL. See
+[the asset README](Vampirizm/Assets/blood_altar/README.md) for export instructions.
+
 ### Abilities
 
 Abilities unlock as your Vampirism skill grows. They work only when you are a vampire and are not in a menu, chat or inventory.
@@ -174,7 +229,7 @@ Unlocked abilities appear as icons in the bottom-left corner of the HUD. Icons t
   - It stops just before walls, steep slopes and creatures. If there is no room, it doesn't start and costs nothing.
   - You can't dash in the air, in water, while biting, attacking, dodging, sitting, overweight or in build mode.
   - There is no invulnerability during a dash.
-- **Blood Rage.** Press **Q** (rebind "Vampire: blood rage" in Settings → Controls). Pressing the ability key again while active has no effect. While its status icon counts down, gain +20 effective Run, Jump, Dodge, Blocking, Unarmed, Swim and Sneak, additive with food; normal skill effectiveness caps remain. Jumps gain an additional 25% height without changing horizontal speed. Long curved claws, an open empty-hand pose, animated textured cave-bat wings that react to movement and jump takeoff and a pulsing red glint appear on local and remote characters. Cape equipment is excluded from the glint. The effect ends on death, cure, teleport, disable or expiry and is not saved. Cooldown starts on exit. Invisibility and Bat Form cannot be activated during Rage. Hand equipment is unequipped and restored on exit when still owned; weapons, shields, torches and tools cannot be equipped during Rage. Primary attack performs right slash → left slash → rising right slash → two-hand descending slash, with a one-input combo buffer. Each primary deals equivalent bare-fist damage +15 as slash damage and takes 80% of the corresponding fist clip duration, capped at 0.6 seconds. Secondary uses the normal secondary binding for a two-handed swing dealing 3× primary claw damage, in 0.65 seconds, with a 2-second cooldown even on misses. It automatically dashes up to 7 m toward the nearest visible attackable mob whose body intersects an 18° horizontal aim cone within 10 m; without a target it dashes up to 7 m straight forward. The lunge leaves a blood streak and red claw streaks, with a short camera kick on takeoff. Jumping and camera pitch do not disable target acquisition. Primary body motion comes from the faster native fist clips, with open-hand curved claw sweeps replacing punches. Airborne lunges move horizontally and are allowed once until landing, retaining the normal jump/fall trajectory and fall damage. Primary swings spend ordinary primary unarmed stamina; secondary costs 3 additional stamina after modifiers. Confirmed damage to one or more eligible blood donors restores 5 blood total per swing, including killing blows. Non-donors and misses give no blood. Blocking/parrying and dodging are available between attacks; Rage blocks Orb casting and clears existing Orb bats on entry. Local and remote motions use procedural player-rig poses; animation fit, lunge physics and multiplayer timing still need in-game validation.
+- **Blood Rage.** Press **Q** (rebind "Vampire: blood rage" in Settings → Controls). Pressing the ability key again while active has no effect. While its status icon counts down, gain +20 effective Run, Jump, Dodge, Blocking, Unarmed, Swim and Sneak, additive with food; normal skill effectiveness caps remain. Jumps gain an additional 25% height without changing horizontal speed. Activation coils the body before a burst of crimson sparks, an expanding pressure ring, a red flash and a wing unfurl. Long curved claws, a breathing predatory stance, rising blood embers and a pulsing red glint remain on local and remote characters. Textured cave-bat wings react to movement, jump takeoff and each claw strike; the glow surges with attacks. Cape equipment is excluded from the glint. The effect ends on death, cure, teleport, disable or expiry and is not saved. Cooldown starts on exit. Invisibility and Bat Form cannot be activated during Rage. Hand equipment is unequipped and restored on exit when still owned; weapons, shields, torches and tools cannot be equipped during Rage. Primary attack uses Skoll and Hati’s native dual-knives animations with open claw fingers, with a one-input combo buffer. The four-hit sequence uses native clip 1 → 2 → 1 → 3 (finisher). Each primary deals (native bare-fist damage +15), multiplied by Vampirism (×1–3) and Blood magic (×1–3), as slash damage. The complete native clips play at 1.125× speed: about 0.356 seconds per slash and 0.444 seconds for the finisher, before hit-stop. Secondary uses the normal secondary binding for a two-handed swing dealing 3× primary claw damage, in 0.65 seconds, with a 1-second cooldown even on misses. It automatically dashes up to 7 m toward the nearest visible attackable mob whose body intersects an 18° horizontal aim cone within 10 m; without a target it dashes up to 7 m straight forward. Each attacking hand draws three narrow, smoothly fading crimson ribbons anchored to the visible claw tips. The lunge adds a blood wake and a short camera kick on takeoff; the combo finisher has its own smaller camera accent. Jumping and camera pitch do not disable target acquisition. Primary attacks preserve the native dual-knives body, arm and wrist motion; both hands use open fingers instead of the closed knife grip. Damage sweeps sample the same hand motion, and hit windows, trails, wings and glow follow the native swing timing. The secondary coils the hips and spine, tucks the airborne legs and drives both shoulders and wrists through the rake. Grounded feet remain planted as the pelvis moves. Airborne lunges move horizontally and are allowed once until landing, retaining the normal jump/fall trajectory and fall damage. Primary swings spend ordinary primary unarmed stamina; secondary costs 3 additional stamina after modifiers. Confirmed damage to one or more eligible blood donors restores 5 blood total per swing, including killing blows. Non-donors and misses give no blood. Blocking/parrying and dodging are available between attacks; Rage blocks Orb casting and clears existing Orb bats on entry. Local and remote primary attacks sample private, event-free native clips; secondary motion uses procedural player-rig poses. Animation fit, lunge physics and multiplayer timing still need in-game validation.
 
 - **Invisibility.**
   - Other players can't see you, and mobs and bosses won't target you. You see yourself as semi-transparent.
@@ -185,7 +240,7 @@ Unlocked abilities appear as icons in the bottom-left corner of the HUD. Icons t
   - Hold sprint to fly twice as fast. Sprinting in the air costs no stamina.
   - The bat squeaks and flaps its wings now and then, and a magic puff with a screech marks each transformation. Other players see and hear it too.
   - Items, interaction, building, attacks, parry and dodge are blocked.
-  - Secondary attack bites for 20 damage and restores 5 blood per tick.
+  - Secondary attack bites for 20 base damage, multiplied by Vampirism (×1–5) and Blood magic (×1–2), and restores up to 5 blood per tick.
   - The form ends when you die, teleport, enter water, are staggered, are cured or run out of blood.
 
 Rebind the abilities in **Settings → Controls** (rows named "Vampire: …"). Gamepad buttons can be set only in the config file (see [Controls](#controls)).
@@ -202,10 +257,22 @@ Hold it in the right hand (the left hand stays free for a shield or torch). Only
 | 2 | 9 | 225 s | 250 |
 | 3 | 11 | 250 s | 300 |
 
-- **Primary attack: swarm.** Bats burst out of the orb toward the creature closest to your aim (30° cone, 30 m, line of sight). They circle it and dive one by one every 3 s, each bite dealing 7 pierce. Hits come from the bats, so the victim fights back against them. If the target dies, the swarm switches to the nearest enemy within 10 m. After 15 s the bats return to you with **3 blood each** if the last target was a donor creature, otherwise they fly away. With nothing in the cone the bats scatter. Only one swarm at a time.
+- **Primary attack: swarm.** Bats burst out of the orb toward the creature closest to your aim (30° cone, 30 m, line of sight). They circle it and dive one by one every 3 s, each bite dealing 7 base pierce damage multiplied by Blood magic (×1–5). Hits come from the bats, so the victim fights back against them. If the target dies, the swarm switches to the nearest enemy within 10 m. After 15 s the bats return to you with **3 blood each** if the last target was a donor creature, otherwise they fly away. With nothing in the cone the bats scatter. Only one swarm at a time.
 - **Secondary attack: shield.** Bats circle you and dive at fighting monsters within 8 m. The nearest bat takes each creature hit for you; one bat can take at most one hit per 0.5 s. Casting again refreshes the time and tops the circle up. You can't raise a shield while a swarm is out.
 - **Shield into swarm.** A primary cast while the shield is up sends the shield bats at the target instead of summoning new ones; the shield ends.
 - Bats are real creatures with 15 health: monsters target and kill them. They are never saved with the world, and they fly away when you die, teleport or are cured. Tamed creatures, friendly-listed creatures and other players (unless both have PvP on) are never targeted.
+
+### Ability damage scaling
+
+Damage bonuses grow linearly from ×1 at skill level 1 to their maximum at level 100; levels below 1 give ×1. Food and status bonuses count, capped at 100. Both skill multipliers multiply together:
+
+| Ability | Vampirism | Blood magic | Maximum combined multiplier |
+|---|---|---|---|
+| Blood Rage claws | ×1–3 | ×1–3 | ×9 |
+| Blood drain, including bat form | ×1–5 | ×1–2 | ×10 |
+| Orb bat bites, in swarm and shield mode | — | ×1–5 | ×5 |
+
+Rage applies these bonuses to the entire claw hit, including the flat +15, and retains native Unarmed/status scaling. Its Vampirism bonus replaces the ordinary vampire fist multiplier. Levels are read for each swing, drain tick or orb bite, so temporary buffs and skill gains affect subsequent hits. Drain rewards still use damage actually dealt: ordinary drain gains more blood and XP from stronger hits, while bat-form bites retain their fixed blood reward, reduced for partial damage.
 
 ### Death and cure
 
@@ -305,9 +372,9 @@ Item and creature lists are comma-separated, case-sensitive Valheim prefab IDs.
 | Donors | `Boar, Deer, Deer_White, Neck, Hare, Hen, Chicken, Wolf, Wolf_cub, Bjorn, Lox, Lox_Calf, Goblin, GoblinArcher, GoblinShaman, GoblinBrute` | server | Creatures you can drink from. Any creature not listed is forbidden. Bosses and tamed creatures never count. |
 | Never donors | greydwarves, skeletons, draugr, unbjorns, ghosts, wraiths, blobs, surtlings, golems, seekers, ticks, deathsquitos | server | Always forbidden, even if also listed in Donors. |
 | No hold donors | `Bjorn, Lox, GoblinBrute` | server | Donors that give blood but are not held in place. |
-| Range | `2.5` | server | Maximum bite distance in meters. |
+| Range | `1` | server | Maximum gap between bodies in meters within the forward 45° cone. Existing configs with the previous default of `2.5` are updated to `1`; other custom ranges are retained. |
 | Tick interval | `1` | server | Seconds between drain ticks. Damage lands at the end of each interval, never at the start of the bite. |
-| Damage per tick | `6` | server | Damage dealt to the victim per tick. Armor does not reduce it. |
+| Damage per tick | `6` | server | Base drain damage before Vampirism (×1–5) and Blood magic (×1–2). Armor does not reduce it. |
 | Blood per damage | `1.5` | server | Blood gained per point of damage dealt. |
 | Experience per blood | `4` | server | Skill XP per unit of bitten blood that enters the bar. |
 | Max duration | `2` | server | Length of one bite, in seconds. |
@@ -332,7 +399,7 @@ Item and creature lists are comma-separated, case-sensitive Valheim prefab IDs.
 
 | Setting | Default | Scope | Description |
 |---|---|---|---|
-| Unarmed damage multiplier | `5` | server | Bare-handed damage multiplier at skill 100. Scales linearly from ×1 at skill 0. |
+| Unarmed damage multiplier | `5` | server | Ordinary bare-handed damage multiplier at skill 100. Scales linearly from ×1 at skill 0. Blood Rage uses its own skill multipliers. |
 | Blood rage level | `20` | server | Minimum Vampirism level to activate Blood Rage. |
 | Dash level | `10` | server | Skill level that unlocks the dash. |
 | Dash blood cost | `5` | server | Blood spent per dash. |
@@ -356,7 +423,7 @@ Item and creature lists are comma-separated, case-sensitive Valheim prefab IDs.
 | Bat noise interval | `6` | server | Average seconds between squeaks (randomized 0.5×–1.5×). |
 | Bat flap sounds | `sfx_raven_flap` | server | Comma-separated vanilla sound prefabs; one random pick per wing flap. Empty disables them. |
 | Bat flap interval | `2.5` | server | Average seconds between wing flaps (randomized 0.5×–1.5×). |
-| Bat bite damage | `20` | server | Damage per bat bite tick. |
+| Bat bite damage | `20` | server | Base bat-form drain damage before Vampirism (×1–5) and Blood magic (×1–2). |
 | Blood per bat bite | `5` | server | Blood restored per bat bite tick. |
 
 ### `[Orb]`
@@ -367,7 +434,7 @@ Item and creature lists are comma-separated, case-sensitive Valheim prefab IDs.
 | Skill eitr reduction | `0.33` | server | Fraction of the cost removed at Blood magic 100. |
 | Base bats | `7` | server | Bats of a base quality orb, for swarm and shield. |
 | Bats per level | `2` | server | Extra bats per upgrade. |
-| Bat damage | `7` | server | Pierce damage per bite. |
+| Bat damage | `7` | server | Base pierce damage per orb bite before Blood magic (×1–5). |
 | Bite interval | `3` | server | Seconds between dives of one bat. |
 | Swarm duration | `15` | server | Seconds before the swarm returns or leaves. |
 | Shield duration | `200` | server | Seconds a base quality shield lasts. |
@@ -425,7 +492,7 @@ dotnet build Vampirizm.sln -c Release --no-restore
 dotnet run --project Vampirizm.Tests -c Release
 ```
 
-The output is `Vampirizm/bin/Release/net462/Vampirizm.dll`. After every Debug or Release build, including builds from Rider, the DLL is copied to `~/.local/share/Steam/steamapps/common/Valheim/BepInEx/plugins/Vampirizm/`. Only the mod DLL is deployed; dependencies are not.
+The output is `Vampirizm/bin/Release/net462/Vampirizm.dll`. After every Debug or Release build, including builds from Rider, the DLL is copied to `~/.local/share/Steam/steamapps/common/Valheim/BepInEx/plugins/Vampirizm/`. The build also copies `YamlDotNet.dll`, its third-party notice and the editable default YAML example. The active configuration file is never overwritten.
 
 ```bash
 # Custom deploy directory (or set MOD_DEPLOYPATH)
@@ -434,7 +501,12 @@ dotnet build Vampirizm.sln -c Release -p:VampirizmDeployPath=/path/to/Valheim/Be
 dotnet build Vampirizm.sln -c Release -p:DeployVampirizmOnBuild=false
 ```
 
-`Vampirizm.Tests` is a small executable test suite with no external test framework. It runs without Valheim or Unity and covers:
+`Vampirizm.Tests/Runtime/run-blood-altar.sh` runs isolated real-engine altar checks
+using a temporary dedicated server, configuration and worlds. See its
+[README](Vampirizm.Tests/Runtime/README.md) for requirements and coverage. It does
+not replace rendered two-client acceptance.
+
+`Vampirizm.Tests` is a small executable test suite with no external test framework. It runs without Valheim or Unity and covers altar configuration, progression, transaction retries, refunds, persistence migration and stat composition, alongside the existing systems:
 
 - conversion, blood overflow and consumption, drain
 - blood item and ID list parsing
@@ -479,13 +551,13 @@ The plugin installs each Harmony patch class on its own. If one patch fails beca
   - The owner writes status, blood, level and bat form to the player's ZDO, only when they change. Blood updates about once per second because of drain.
   - Remote clients read this snapshot. For example, the silver multiplier detects a vampire target from its ZDO flag.
 - **Bite networking.**
-  - The victim's owner coordinates the bite. Every tick, the vampire's client sends the `Vampirizm_Drain` RPC with a session number and tick number.
+  - The victim's owner coordinates the bite. Every tick, the vampire's client sends the `Vampirizm_Drain` RPC with a session number, tick number and current effective Vampirism and Blood magic levels. The victim owner clamps skill scaling to levels 1–100.
   - Tick 1 is sent on the press and only claims the victim (validation and hold, no damage). Damage ticks follow at the end of each interval, the last one exactly at the session end; the bite waits for its reply before finishing.
   - The owner checks the sender, the vampire flag, distance, donor rules, session uniqueness and tick order. It then applies the damage and replies with the blood actually gained.
   - Duplicate and late replies are ignored.
   - The victim's AI is held only while the session is alive. The hold is released on timeout, owner change or death, so a vampire disconnecting doesn't leave the mob frozen.
   - When the vampire stops drinking, it sends `Vampirizm_DrainRelease` so the victim is let go at once instead of on timeout.
-  - A held victim is lifted by its owner, so its position syncs like any other movement.
+  - A held boar, neck or hare is lifted by its owner, so its position syncs like any other movement. Taller donors are immobilized without being lifted unless listed as no-hold donors.
   - The vampire writes its drink target to its ZDO. Every client uses it to spawn the blood splats and sound locally.
   - Biting a player sends a one-off `Vampirizm_Bite` request instead.
 - **Day sleep.**
@@ -500,7 +572,7 @@ The plugin installs each Harmony patch class on its own. If one patch fails beca
 
 ### In-game test checklist
 
-1. Client loads Jotunn 2.30.2 or newer and Vampirizm 0.4.0 (check the log). Dedicated server: not tested yet.
+1. Client loads Jotunn 2.30.2 or newer and Vampirizm 0.5.0 (check the log). Dedicated server: isolated blood altar runtime checks pass on l-1.0.20; two-client gameplay acceptance remains pending.
 2. Convert, add blood and set the level. Then save, restart, and compare `status` and the skills menu.
 3. Cure, switch character or world, die, and lower capacity. A regular character must eat and have stats normally.
 4. Server: commands are refused without admin rights or with debug off, and settings sync.
@@ -508,9 +580,12 @@ The plugin installs each Harmony patch class on its own. If one patch fails beca
 6. Blood: meat from the inventory and hotbar, a full bar, blood items in the food bar with 2× burn, food refused (red tooltip, not used up), meads drunk, cooking station with meat in hand, HUD position.
 7. Sleep: bed at morning, noon and afternoon as a vampire (skips to dusk, "Good evening", Rested), at night (skips to morning), within 30 s of waking (refused), as a regular player during the day (refused). Two clients: two vampires in bed by day, and a vampire plus a regular player in the afternoon (skips to morning).
 8. Sun: dawn and dusk (`skiptime`), roof edges, dungeons, rain and swimming with slime. Silver sword/arrow, spirit weapon, silver + spirit, armor vs. sun. Carrying silver: ingots, ore, sword and necklace stacks.
-9. Rune: crafting, and refusals (day, rain, roof, already a vampire). Bite: allowed and banned donors, last HP, full 2 s session on a single press, target moving away, stagger. Two clients: bite a mob owned by the other client, two vampires on one target, logging out mid-bite, biting a player with and without consent.
+9. Rune: crafting, and refusals (day, rain, roof, already a vampire). Bite: allowed and banned donors, last HP, full 2 s session on a single press, target moving away, stagger. Check closest eligible target selection within 1 m and ±22.5° (including when hovering a farther target), and rejection just outside either boundary. Verify a smooth 0.18 s approach, stopping at bodies/walls, uphill/downhill movement and interruptions. Only boars/necks/hares should lift; deer/wolves/Fulings should retain their height, and no-hold donors should keep moving. Two clients: bite a mob owned by the other client, two vampires on one target, logging out mid-bite, biting a player with and without consent.
 10. Bat form and invisibility: toggling, flight and collisions, bat bite, drain, blocked actions, exit conditions, and what a remote or late-joining player sees. Check that activation costs 5 blood once, insufficient blood blocks entry without effects or spending, exiting costs nothing, and both manual and forced exits prevent reactivation for 2 seconds. Repeated blocked attempts must not extend cooldown.
     - HUD: icons appear at their configured unlock levels in the bottom-left corner, pack together without gaps for locked abilities, turn gray during cooldown, and regain color when ready. Check hidden HUD, death, cure, respawn and UI scaling.
 11. Friendly bats: frost cave bats ignore a vampire and drop aggro after conversion; hitting one doesn't make it attack back; a regular player in the same cave is still attacked.
 12. Dash: flat ground, uphill, downhill, hill crests, steps, a ledge, and a wall or creature in the path. Check the 80 m/s default, jump pose without lift, faint red trail and its fade after completion or interruption. Check that existing `Dash speed = 40` configs also get the doubled speed.
 13. Bloody stew: one recipe at `piece_preptable`, requiring all four ingredients. Confirm 35 blood, a 25-minute food entry despite the vampire burn multiplier, no consumption at full blood or before the food refresh threshold, human refusal from inventory/hotbar, and the same remaining timer after saving and rejoining.
+
+14. Blood Rage presentation: activate at rest and while moving; check that the body release, sparks, wing opening and pressure ring share one beat. Run the four-hit combo and secondary on ground and in air, including misses and hit-stop. Check the claw ribbons at 30/60+ FPS and with the camera close and zoomed out: cuts should stay on the claw tips without oversized particles, popping or screen flashes. Check grounded soles, wing recovery and return to the idle stance. Cancel through dodge, stagger, death, teleport and expiry; verify no stuck pose, trail or light. Repeat with both player body models, equipment changes and a second client observing attacks.
+15. Bloody Wine: craft at `piece_MeadCauldron` with one Sap, GiantBloodSack and ProustitePowder; verify one wine and the wineglass icon. Drink from inventory and hotbar with all food slots occupied and generic meads disabled. Verify a 15-minute status icon, +20 Run, +15 Blood magic, +100 max eitr (also below Vampirism level 50), and +1 HP/eitr/blood each second. Test full resources, stacking with food and Blood Rage, normal passive blood drain, and no feeding XP. A second drink while active must preserve the stack. Check expiry/death removes all bonuses and the eitr cap returns to its prior value on the next stat update. An ordinary character gets the same effect except blood regeneration; a second client must not duplicate resource gains.

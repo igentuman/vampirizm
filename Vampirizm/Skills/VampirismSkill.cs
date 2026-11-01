@@ -24,7 +24,6 @@ namespace Vampirizm.Skills
 
         internal static void SetLevel(Player player, float level)
         {
-            // GetSkillLevel ensures the vanilla skill record exists, even at level zero.
             Level(player);
             foreach (global::Skills.Skill skill in player.GetSkills().GetSkillList())
             {

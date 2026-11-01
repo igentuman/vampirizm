@@ -3,8 +3,6 @@ using UnityEngine;
 
 namespace Vampirizm.Abilities
 {
-    // Client-side blood spray emitted at the donor while a bite is active: a few short
-    // streaking droplets plus a faint wisp of dark red mist around the wound.
     internal static class BloodSplashEffect
     {
         private static readonly string[] SourcePrefabs = { "vfx_BloodHit", "vfx_player_hit" };
@@ -153,8 +151,6 @@ namespace Vampirizm.Abilities
             return gradient;
         }
 
-        // Unity's builtin particle shaders are stripped from the Valheim build, so a material made from
-        // Shader.Find renders magenta. Borrow a particle material from a vanilla blood effect instead.
         internal static Material GetMaterial()
         {
             if (_material != null || _materialResolved) return _material;
@@ -192,7 +188,6 @@ namespace Vampirizm.Abilities
             {
                 Material material = renderer.sharedMaterial;
                 if (material == null || material.shader == null || !material.shader.isSupported) continue;
-                // vfx_player_hit also carries a green slime layer.
                 if (material.name.IndexOf("slime", System.StringComparison.OrdinalIgnoreCase) >= 0) continue;
                 return material;
             }

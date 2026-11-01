@@ -6,8 +6,6 @@ using Vampirizm.Skills;
 
 namespace Vampirizm.Patches
 {
-    // Silver/spirit weakness is applied once, on the machine that creates the hit,
-    // before it is routed to the target owner where armor and resistances apply.
     [HarmonyPatch]
     internal static class DamagePatches
     {
@@ -53,7 +51,6 @@ namespace Vampirizm.Patches
             return exception;
         }
 
-        // Runs on the attacker's client for every hit an attack builds. Bare hands use the humanoid's unarmed item.
         [HarmonyPostfix, HarmonyPatch(typeof(Attack), "ModifyDamage")]
         private static void AfterModifyDamage(HitData hitData, Humanoid ___m_character, ItemDrop.ItemData ___m_weapon)
         {
@@ -62,6 +59,7 @@ namespace Vampirizm.Patches
             if (!VampireNetwork.IsVampire(player)) return;
             float factor = VampireDamageRules.UnarmedMultiplier(VampirismSkill.Level(player),
                 Plugin.Instance.Settings.UnarmedDamageMultiplier.Value);
+            factor *= Vampirizm.Core.SacrificeBonusRules.Multiplier(VampireNetwork.Bonus(player, "unarmed_damage_percent"));
             if (factor != 1f) hitData.m_damage.Modify(factor);
         }
 
@@ -75,7 +73,6 @@ namespace Vampirizm.Patches
             DamageScale scale = VampireDamageRules.Scale(HitSource.IsSilver, hit.m_damage.m_spirit > 0f,
                 settings.SpiritDamageRule.Value, settings.WeaknessMultiplier.Value);
             if (scale.IsIdentity) return;
-            // The caller may reuse the same HitData for several targets.
             hit = hit.Clone();
             hit.m_damage.Modify(scale.Whole);
             hit.m_damage.m_spirit *= scale.Spirit;

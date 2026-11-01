@@ -9,7 +9,6 @@ using Object = UnityEngine.Object;
 
 namespace Vampirizm.Visuals
 {
-    // Per-character resources only: never mutate the game's shared meshes or skin textures.
     internal sealed class VampireAppearance
     {
         private readonly Player _player;
@@ -42,8 +41,6 @@ namespace Vampirizm.Visuals
             var equipment = _player.GetComponent<VisEquipment>();
             SkinnedMeshRenderer body = equipment != null ? equipment.m_bodyModel : null;
             if (body == null || body.sharedMesh == null) return;
-            // These UVs and fang positions belong to the two vanilla player meshes.
-            // Custom race models may have entirely different faces.
             string model = body.sharedMesh.name;
             if (model != "body" && model != "bodyfem")
             {
@@ -71,8 +68,6 @@ namespace Vampirizm.Visuals
                 }
                 if (_fangs != null)
                 {
-                    // The body hierarchy handles bat form; explicit visibility also covers
-                    // Character.SetVisible, which only toggles vanilla's cached renderers.
                     _fangs.SetActive(visible);
                 }
             }
@@ -99,8 +94,6 @@ namespace Vampirizm.Visuals
             if (current == null) return;
             _skin = skin;
             _originalTexture = current;
-            // Imported game textures are not CPU-readable. Read a private GPU copy once
-            // per skin change; retain its size, filter and wrap settings.
             RenderTexture previous = RenderTexture.active;
             RenderTexture copy = RenderTexture.GetTemporary(current.width, current.height, 0,
                 RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
@@ -118,8 +111,6 @@ namespace Vampirizm.Visuals
                 _redEyes.ReadPixels(new Rect(0, 0, current.width, current.height), 0, 0);
                 Color[] pixels = _redEyes.GetPixels();
                 var emission = new Color[pixels.Length];
-                // Both vanilla faces map their irises to this small blue texture island.
-                // Recolor only blue pixels, preserving eyelids, skin and original shading.
                 for (int y = Mathf.FloorToInt(current.height * 0.89f); y < Mathf.CeilToInt(current.height * 0.93f); y++)
                 for (int x = Mathf.FloorToInt(current.width * 0.45f); x < Mathf.CeilToInt(current.width * 0.51f); x++)
                 {
@@ -153,9 +144,6 @@ namespace Vampirizm.Visuals
         private void CreateEyeGlow()
         {
             if (_eyeMask == null || !AssetManager.Instance.IsReady()) return;
-            // Custom/Player has no emission properties. Use a depth-tested additive
-            // pass just above the skinned surface; black outside the irises adds nothing.
-            // Explicitly load a vanilla material because Shader.Find cannot load bundles.
             _eyeTemplate = AssetManager.Instance.GetSoftReference<Material>("BloodLightning_Splat");
             if (!_eyeTemplate.IsValid) return;
             _holdsEyeTemplate = true;
@@ -183,10 +171,6 @@ namespace Vampirizm.Visuals
 
             _eyeMesh = Object.Instantiate(_bodyMesh);
             _eyeMesh.name = "VampirizmEyeGlow";
-            // Different shaders can produce slightly different depths for coincident
-            // skinned vertices. Separate the surfaces instead of disabling depth tests,
-            // which would make the eyes visible through the head and other objects.
-            // Vanilla mesh units are scaled by 100: 0.00001 is 1 mm in world space.
             const float eyeSurfaceOffset = 0.00001f;
             Vector3[] vertices = _eyeMesh.vertices;
             Vector3[] normals = _eyeMesh.normals;
@@ -225,8 +209,6 @@ namespace Vampirizm.Visuals
                 Plugin.Warn("Cannot create vampire fangs: body material is unavailable.");
                 return;
             }
-            // Standard is stripped from the game build. Reuse the body's loaded shader,
-            // with a private material so teeth do not inherit skin or equipment textures.
             _fangMaterial = new Material(source) { name = "VampirizmIvory" };
             foreach (string property in _fangMaterial.GetTexturePropertyNames())
                 _fangMaterial.SetTexture(property, property == "_MainTex" ? Texture2D.whiteTexture : null);
@@ -238,14 +220,9 @@ namespace Vampirizm.Visuals
             if (_fangMaterial.HasProperty("_Glossiness")) _fangMaterial.SetFloat("_Glossiness", 0.3f);
             _fangs = new GameObject("VampirizmFangs") { layer = _body.gameObject.layer };
             _fangs.transform.SetParent(bones[head], false);
-            // The vanilla armature has a 100x scale. Its mesh coordinates are Z-up,
-            // facing -Y, while the head bone has its own orientation and origin.
-            // A bind pose maps mesh coordinates into that bone's local space.
             Matrix4x4 meshToHead = _bodyMesh.bindposes[head];
             float mouthZ = female ? 0.01804f : 0.01808f;
             float mouthY = female ? -0.00142f : -0.00154f;
-            // Model units are 1/100 metre. Keep the base at the upper lip and extend
-            // only downward: 2.4 cm long, 1.2 cm wide, at the canine positions.
             const float length = 0.00024f;
             const float halfWidth = 0.00006f;
             const float halfDepth = 0.00005f;
@@ -263,7 +240,6 @@ namespace Vampirizm.Visuals
                     float nextAngle = (i + 1) * Mathf.PI * 2f / sides;
                     Vector3 edge = center + new Vector3(Mathf.Cos(angle) * halfWidth, Mathf.Sin(angle) * halfDepth, 0f);
                     Vector3 next = center + new Vector3(Mathf.Cos(nextAngle) * halfWidth, Mathf.Sin(nextAngle) * halfDepth, 0f);
-                    // Separate vertices give each facet a crisp normal, matching the face.
                     foreach (Vector3 vertex in new[] { edge, tip, next, center, edge, next })
                     {
                         triangles.Add(vertices.Count);
@@ -304,7 +280,6 @@ namespace Vampirizm.Visuals
             _eyeMask = null;
             _holdsEyeTemplate = false;
             _eyeTemplate = default;
-            // An equipment or model update may already have installed a different skin.
             if (_skin != null && _redEyes != null && _skin.GetTexture("_MainTex") == _redEyes)
                 _skin.SetTexture("_MainTex", _originalTexture);
             if (_redEyes != null) Object.Destroy(_redEyes);

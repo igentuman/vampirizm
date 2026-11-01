@@ -22,15 +22,21 @@ namespace Vampirizm
     {
         public const string PluginGuid = "com.igentuman.vampirizm";
         public const string PluginName = "Vampirizm";
-        public const string PluginVersion = "0.4.0";
+        public const string PluginVersion = "0.5.0";
         internal static Plugin Instance { get; private set; }
         internal VampireConfig Settings { get; private set; }
+        internal BloodAltarConfigurationService AltarSettings { get; private set; }
         private Harmony _harmony;
 
         private void Awake()
         {
             Instance = this;
             Settings = new VampireConfig(Config);
+            AltarSettings = new BloodAltarConfigurationService();
+            AltarSettings.Load(System.IO.Path.Combine(BepInEx.Paths.ConfigPath, PluginGuid + ".blood_altar.yaml"));
+            Networking.BloodAltarConfigurationSync.Register();
+            Jotunn.Managers.PrefabManager.OnPrefabsRegistered += AltarSettings.ResolvePrefabs;
+            Jotunn.Managers.ItemManager.OnItemsRegistered += AltarSettings.ResolvePrefabs;
             BloodItemRegistry.Initialize(Settings.BloodItems, Settings.AllowMeads);
             SilverRegistry.Initialize(Settings.SilverItems, Settings.SilverContactItems);
             DonorRegistry.Initialize(Settings.Donors, Settings.NeverDonors, Settings.NoHoldDonors);
@@ -39,10 +45,14 @@ namespace Vampirizm
             VampirismSkill.Register();
             VampireRune.Register();
             BloodyStew.Register();
+            BloodyWine.Register();
             VampireFoods.Register();
             VampireOrb.Register();
             Building.Coffins.Register();
+            Building.BloodAltar.Register();
             Abilities.Orb.SwarmBatPrefab.Register();
+            Audio.SerpentSounds.Register();
+            Creatures.SerpentHalloween.Register();
             VampireCommand.Register();
             VampireInput.Register(Config);
             _harmony = new Harmony(PluginGuid);
@@ -80,9 +90,14 @@ namespace Vampirizm
 
         private void OnDestroy()
         {
+            Jotunn.Managers.PrefabManager.OnPrefabsRegistered -= AltarSettings.ResolvePrefabs;
+            Jotunn.Managers.ItemManager.OnItemsRegistered -= AltarSettings.ResolvePrefabs;
             _harmony?.UnpatchSelf();
+            Audio.SerpentSounds.Clear();
+            Creatures.SerpentHalloween.Clear();
             foreach (var controller in UnityEngine.Object.FindObjectsByType<Core.VampireController>(UnityEngine.FindObjectsSortMode.None))
             {
+                Building.BloodAltarRitualEffect.Cancel(controller.GetComponent<Player>());
                 controller.BloodRage?.End();
                 controller.Invisibility?.End(false);
             }

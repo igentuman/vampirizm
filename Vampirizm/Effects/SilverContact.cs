@@ -1,13 +1,10 @@
 namespace Vampirizm.Effects
 {
-    // Pure timer: one silver tick per interval while the inventory holds silver.
-    // Damage scales with the number of stacks, not with the number of items in a stack.
     public sealed class SilverContact
     {
         private float _timer;
         public bool Touching { get; private set; }
 
-        // Returns true when a damage tick is due. The first tick comes one interval after the first contact.
         public bool Update(bool touching, float dt, float interval)
         {
             if (!touching || float.IsNaN(dt) || dt < 0f)

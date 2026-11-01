@@ -30,11 +30,12 @@ namespace Vampirizm.Core
         internal BatFormAbility BatForm { get; private set; }
         internal BloodRageAbility BloodRage { get; private set; }
         internal OrbCaster Orb { get; private set; }
-        internal bool CanChange => _loaded && !_preserveSave && IsLocalOwner && !_player.IsDead();
-        // Vampire rules (food ban, blood stats, HUD) apply only to the loaded local character.
+        internal bool CanPersist => _loaded && !_preserveSave && IsLocalOwner;
+        internal bool CanChange => CanPersist && !_player.IsDead() && !Building.BloodAltarRitualEffect.Locked;
         internal bool IsActiveVampire => _loaded && State.IsVampire && IsLocalOwner && Plugin.Instance != null;
         internal float Level => VampirismSkill.Level(_player);
-        internal float Capacity => Plugin.Instance.Settings.Capacity(Level);
+        internal float Capacity => Plugin.Instance.Settings.Capacity(Level) + Bonus("max_blood_flat");
+        internal float Bonus(string stat) => IsActiveVampire ? State.Sacrifices.Bonus(stat) : 0f;
         internal bool SunExposed => IsActiveVampire && _sun.Exposed;
         internal static VampireController Local
             => Player.m_localPlayer != null ? Player.m_localPlayer.GetComponent<VampireController>() : null;
@@ -60,6 +61,7 @@ namespace Vampirizm.Core
 
         private void OnDisable()
         {
+            Building.BloodAltarRitualEffect.Cancel(_player);
             BloodRage?.End();
             _appearance?.Clear();
             Dash?.End();
@@ -91,7 +93,6 @@ namespace Vampirizm.Core
                 Invisibility.End();
             }
             if (_preserveSave) Plugin.Warn($"Vampirism save: {result}. Original data preserved; changes disabled for this character.");
-            // Do not write here: Load can precede SetLocalPlayer and server config synchronization.
         }
 
         private void Update()
@@ -99,6 +100,7 @@ namespace Vampirizm.Core
             if (Plugin.Instance == null) return;
             if (!IsLocalOwner)
             {
+                if (Building.BloodAltarRitualEffect.IsPlaying(_player)) return;
                 BloodRage.UpdateRemote();
                 Invisibility.UpdateRemote();
                 BatForm.Update(Time.deltaTime);
@@ -113,7 +115,7 @@ namespace Vampirizm.Core
             BatForm.Update(Time.deltaTime);
             Orb.Update();
             BloodRage.UpdateLocal();
-            if (IsActiveVampire) ReadActions();
+            if (IsActiveVampire && !Building.BloodAltarRitualEffect.Locked) ReadActions();
             _refreshTimer -= Time.unscaledDeltaTime;
             if (_refreshTimer > 0f) return;
             _refreshTimer = 1f;
@@ -122,16 +124,14 @@ namespace Vampirizm.Core
 
         private void LateUpdate()
         {
-            // Recover any interrupted camera render; transparency itself is camera-scoped.
             Invisibility?.UpdateVisual();
             if (Plugin.Instance != null && SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
             {
                 _appearance?.Update();
-                BloodRage?.UpdateVisual();
+                if (!Building.BloodAltarRitualEffect.IsPlaying(_player)) BloodRage?.UpdateVisual();
             }
         }
 
-        // Ordinary characters keep their keys for anything else: vampire actions are read only for an active vampire.
         private void ReadActions()
         {
             if (VampireInput.Pressed(_player, VampireAction.BloodRage)) BloodRage.Toggle();
@@ -144,7 +144,6 @@ namespace Vampirizm.Core
         internal void SaveState()
         {
             if (!_loaded || _preserveSave || !IsLocalOwner || Plugin.Instance == null) return;
-            // Ordinary characters do not get a new skill record or custom save entry.
             if (State.IsVampire) State.Normalize(Capacity);
             if (State.IsVampire || _player.m_customData.ContainsKey(VampireSaveData.Key))
                 _player.m_customData[VampireSaveData.Key] = VampireSaveData.Serialize(State);
@@ -163,7 +162,8 @@ namespace Vampirizm.Core
 
         internal bool Cure()
         {
-            if (!CanChange || !State.IsVampire) return false;
+            if (!CanPersist || _player.IsDead() || !State.IsVampire) return false;
+            Building.BloodAltarRitualEffect.Cancel(_player);
             BloodRage.End();
             State.Cure();
             Drain.End();
@@ -174,7 +174,6 @@ namespace Vampirizm.Core
             SlimeProtection.Remove(_player);
             _sun.Reset();
             _silver.Reset();
-            // Preserve the vanilla skill until the cure progression policy is decided.
             SaveState();
             return true;
         }
@@ -182,7 +181,6 @@ namespace Vampirizm.Core
         internal bool SpendBlood(float amount)
         {
             if (!CanChange || !State.IsVampire) return false;
-            // A free ability is allowed; TrySpend rejects zero.
             if (amount <= 0f) return true;
             if (!State.TrySpend(amount)) return false;
             SaveState();
@@ -191,25 +189,24 @@ namespace Vampirizm.Core
 
         internal float AddBlood(float amount)
         {
-            if (!CanChange) return 0f;
+            if (!CanPersist || _player.IsDead()) return 0f;
             float accepted = State.AddBlood(amount, Capacity);
             SaveState();
             return accepted;
         }
 
-        // Called before vanilla Player.OnDeath marks the character dead, so CanChange still holds.
         internal void OnDeath()
         {
-            if (!IsActiveVampire || !CanChange) return;
+            if (!IsActiveVampire || !CanPersist) return;
+            Building.BloodAltarRitualEffect.Cancel(_player);
             BloodRage.End();
             State.LoseOnDeath(Plugin.Instance.Settings.DeathBloodKept.Value);
             SaveState();
         }
 
-        // Called from the vanilla food tick: owner only, alive, not in intro or teleport.
         internal void TickFood(float dt)
         {
-            if (!IsActiveVampire || !CanChange)
+            if (!IsActiveVampire || !CanPersist || _player.IsDead())
             {
                 _sun.Reset();
                 _silver.Reset();
@@ -231,8 +228,6 @@ namespace Vampirizm.Core
             _player.Heal(heal * multiplier);
         }
 
-        // Vanilla UpdateFood takes one second off every food per world-rate second; the vampire burns the rest of the
-        // multiplier here, and vanilla still removes finished foods.
         private void TickVampireFood(float dt, float burnMultiplier)
         {
             VampireFood.Rewrap(_player);
@@ -241,31 +236,31 @@ namespace Vampirizm.Core
             if (extra <= 0f) return;
             foreach (Player.Food food in foods)
             {
-                // Prepared stew keeps its advertised 25-minute timer at the normal world food rate.
                 if (food.m_name != Items.BloodyStew.PrefabName && !Items.VampireFoods.IsFoodId(food.m_name)) food.m_time -= extra;
             }
         }
 
-        // Blood is added on top of the vanilla base and food values.
         internal void ApplyFoodValues(ref float hp, ref float stamina, ref float eitr)
         {
             if (!IsActiveVampire) return;
             var settings = Plugin.Instance.Settings;
             float capacity = Capacity;
+            hp += Bonus("max_health_flat");
+            stamina += Bonus("max_stamina_flat");
+            eitr += Bonus("max_eitr_flat");
             hp += BloodRules.StatBonus(State.Blood, capacity, settings.HealthPerBlood.Value);
             stamina += BloodRules.StatBonus(State.Blood, capacity, settings.StaminaPerBlood.Value);
             eitr += settings.MaxEitr(Level) + Items.VampireFoods.EitrBonus(_player);
         }
 
-        // Runs inside the vanilla stats tick, right before eitr regen; EitrPatches restores the vanilla base afterwards.
         internal void ApplyEitrRegen()
         {
             if (!IsActiveVampire) return;
             var settings = Plugin.Instance.Settings;
             float regen = settings.EitrRegen(Level);
-            // Below the unlock level only food grants eitr; it refills at the base rate.
-            if (regen <= 0f && Items.VampireFoods.EitrBonus(_player) > 0f) regen = settings.EitrRegenBase.Value;
+            if (regen <= 0f && (Items.VampireFoods.EitrBonus(_player) > 0f || Bonus("max_eitr_flat") > 0f)) regen = settings.EitrRegenBase.Value;
             regen *= 1f + Items.VampireFoods.EitrRegenBonus(_player);
+            regen += Bonus("eitr_regen_flat");
             _player.m_eiterRegen = EitrRules.VanillaRegenBase(regen, _player.GetEitr(), _player.GetMaxEitr());
         }
 

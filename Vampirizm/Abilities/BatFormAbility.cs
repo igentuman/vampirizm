@@ -6,7 +6,6 @@ using Vampirizm.Networking;
 namespace Vampirizm.Abilities
 {
     // Keeps the Player/ZDO and its collider intact. Only the rendered model changes; flight
-    // velocity is applied to the normal rigidbody so world collision and player networking remain active.
     internal sealed class BatFormAbility
     {
         private static readonly AccessTools.FieldRef<Character, Rigidbody> Body =
@@ -28,7 +27,6 @@ namespace Vampirizm.Abilities
         private float _readyAt;
         private float _nextNoise;
         private float _nextFlap;
-        // Remote players: last bat state seen, so a peer already flying on arrival does not play the transformation.
         private bool _remoteBat;
         private bool _remoteSynced;
 
@@ -81,7 +79,6 @@ namespace Vampirizm.Abilities
             _player.Message(MessageHud.MessageType.TopLeft, "$vampirizm_batform_on");
         }
 
-        // Set from Player.SetControls. movedir is raw keyboard/stick input, not a world direction.
         internal void SetInputAllowed(bool allowed) => _inputAllowed = allowed;
 
         internal void SetControls(Vector3 movedir, bool run)
@@ -90,8 +87,6 @@ namespace Vampirizm.Abilities
             _move = _inputAllowed ? movedir : Vector3.zero;
             _move.y = 0f;
             _sprint = _inputAllowed && run;
-            // PlayerController passes jump/crouch as key-down events. Poll held state so
-            // flight continues for the whole time the key is held.
             _rise = _inputAllowed && (ZInput.GetButton("Jump") || ZInput.GetButton("JoyJump"));
             _descend = _inputAllowed && (ZInput.GetButton("Crouch") || ZInput.GetButton("JoyCrouch"));
         }
@@ -134,7 +129,6 @@ namespace Vampirizm.Abilities
             UpdateAmbient(true);
         }
 
-        // Called immediately after vanilla walking has written its velocity.
         internal void FixedStep()
         {
             if (!_active) return;
@@ -148,13 +142,9 @@ namespace Vampirizm.Abilities
             Vector3 horizontal = (forward * _move.z + right * _move.x) * speed;
             float vertical = (_rise ? 1f : 0f) - (_descend ? 1f : 0f);
             Rigidbody body = Body(_player);
-            // Character.UpdateWalking enables gravity every step. Keep it disabled after
-            // vanilla movement so a bat with no vertical input can hover in place.
             body.useGravity = false;
             body.linearVelocity = new Vector3(horizontal.x, vertical * speed, horizontal.z);
             body.angularVelocity = Vector3.zero;
-            // Valheim uses this peak altitude to calculate landing damage. Flight should
-            // not build up a fall distance, even if ground contact is briefly lost.
             MaxAirAltitude(_player) = _player.transform.position.y;
         }
 
@@ -188,7 +178,6 @@ namespace Vampirizm.Abilities
             _batVisual = null;
         }
 
-        // The owner passes local = true and also spawns networked sound prefabs; peers spawn only plain local ones.
         private void PlayTransformation(bool local)
         {
             BatTransformationEffect.Play(_player.transform.position);
@@ -203,7 +192,6 @@ namespace Vampirizm.Abilities
             _nextFlap = Time.time + Jitter(settings.BatFlapInterval.Value);
         }
 
-        // Occasional squeaks and wing flaps while flying.
         private void UpdateAmbient(bool local)
         {
             var settings = Plugin.Instance.Settings;
@@ -231,8 +219,6 @@ namespace Vampirizm.Abilities
             if (ZNetScene.instance == null) return null;
             GameObject prefab = ZNetScene.instance.GetPrefab("Bat");
             GameObject source = FindVisual(prefab);
-            // Some modpacks rename the creature prefab; search the loaded creature list
-            // by its display prefab name before giving up.
             if (source == null)
             {
                 foreach (GameObject candidate in ZNetScene.instance.m_prefabs)
@@ -313,7 +299,6 @@ namespace Vampirizm.Abilities
 
     internal static class BatTransformationEffect
     {
-        // Local world-space puffs linger at the transformation point as either form moves away.
         internal static void Play(Vector3 position)
         {
             Material material = SmokeParticleMaterial.GetMaterial();

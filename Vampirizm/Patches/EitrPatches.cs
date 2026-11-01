@@ -3,8 +3,6 @@ using Vampirizm.Core;
 
 namespace Vampirizm.Patches
 {
-    // Vanilla UpdateStats runs UpdateFood and then eitr regen, both based on m_eiterRegen. The vampire rate is written
-    // between the two and the vanilla base is restored after the tick, so humans and cured players never see it.
     [HarmonyPatch]
     internal static class EitrPatches
     {

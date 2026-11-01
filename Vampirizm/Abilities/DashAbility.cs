@@ -4,9 +4,6 @@ using Vampirizm.Core;
 
 namespace Vampirizm.Abilities
 {
-    // A short burst of movement driven through the rigidbody, so the normal physics keeps resolving collisions.
-    // The whole path is swept with the player's capsule before starting and again every physics step.
-    // Jump animation only: no jump impulse and no invulnerability frames.
     internal sealed class DashAbility
     {
         private const float Clearance = 0.2f;
@@ -18,7 +15,6 @@ namespace Vampirizm.Abilities
             "terrain", "blocker", "vehicle");
         private const float StepHeight = 0.35f;
         private const float MinDistance = 1f;
-        // Hits on surfaces flatter than ~50° are ground the dash can follow, not walls.
         private const float WalkableNormalY = 0.64f;
         private const float RadiusScale = 0.9f;
         private static readonly int ObstacleMask = LayerMask.GetMask("Default", "static_solid", "Default_small", "piece",
@@ -78,7 +74,6 @@ namespace Vampirizm.Abilities
             _start = _player.transform.position;
             _distance = distance;
             _speed = speed * SpeedMultiplier;
-            // A blocked or stuck dash must not keep the controls locked.
             _endTime = Time.time + distance / _speed * 1.5f + 0.1f;
             SetCrouch(_player, false);
             _player.GetZAnim().SetBool("onGround", false);
@@ -94,7 +89,6 @@ namespace Vampirizm.Abilities
                 End();
         }
 
-        // From Character.UpdateWalking, after the vanilla velocity for this physics step has been set.
         internal void FixedStep(float dt)
         {
             if (!_active || dt <= 0f) return;
@@ -108,7 +102,6 @@ namespace Vampirizm.Abilities
             }
             float step = TraceGround(_direction, Mathf.Min(_speed * dt, remaining), out Vector3 target);
             Vector3 displacement = target - _player.transform.position;
-            // The body travels a straight chord this tick; check it as well as the sampled ground path.
             if (step <= 0.01f || ObstacleDistance(_player.transform.position, displacement.normalized,
                     displacement.magnitude + Clearance) <= displacement.magnitude + Clearance)
             {
@@ -116,12 +109,8 @@ namespace Vampirizm.Abilities
                 return;
             }
             Rigidbody body = Body(_player);
-            // Aim at the next ground height even when contacts briefly disappear over a crest.
             body.linearVelocity = displacement / dt;
-            // Vanilla enables gravity before this postfix. Compensate for this step's gravity so the
-            // body reaches the sampled height without changing its gravity setting or teleporting it.
             if (body.useGravity) body.linearVelocity -= Physics.gravity * dt;
-            // Keep the jump pose active while the physical capsule stays grounded.
             _player.GetZAnim().SetBool("onGround", false);
             _player.GetZAnim().SetBool("falling", false);
             CapsuleCollider capsule = _player.GetCollider();
@@ -133,8 +122,6 @@ namespace Vampirizm.Abilities
             }
         }
 
-        // Trace in short increments so hills, stairs and downhill sections are sampled at their actual
-        // heights. Stop at unsupported ledges instead of launching across them or snapping far below.
         private float TraceGround(Vector3 direction, float distance, out Vector3 target)
         {
             target = _player.transform.position;
@@ -161,7 +148,6 @@ namespace Vampirizm.Abilities
                     nearest = hit.distance;
                 }
                 if (float.IsPositiveInfinity(nearest) || ground.normal.y < WalkableNormalY) break;
-                // A capsule resting on a slope needs its bottom slightly above the center ray's hit.
                 float slopeOffset = capsule.radius * (1f / ground.normal.y - 1f);
                 next.y = ground.point.y + slopeOffset + GroundSkin - feetOffset;
                 Vector3 segment = next - target;
@@ -173,7 +159,6 @@ namespace Vampirizm.Abilities
             return travelled;
         }
 
-        // Idempotent; the vanilla movement code brings the body back to walking speed on the next step.
         internal void End()
         {
             if (!_active) return;
@@ -191,7 +176,6 @@ namespace Vampirizm.Abilities
                _player.InAttack() || _player.InDodge() || _player.IsStaggering() || _player.IsAttached() || _player.InEmote() ||
                _player.IsEncumbered() || _player.InPlaceMode() || _player.IsTeleporting() || _player.IsKnockedBack();
 
-        // Movement input relative to the camera; without input the dash goes forward.
         private Vector3 Direction()
         {
             Vector3 direction = _player.GetMoveDir();
@@ -206,7 +190,6 @@ namespace Vampirizm.Abilities
             return direction.normalized;
         }
 
-        // Distance to the first non-walkable obstacle along the path, swept with the player's capsule.
         private float ObstacleDistance(Vector3 position, Vector3 direction, float distance)
         {
             CapsuleCollider capsule = _player.GetCollider();
@@ -229,7 +212,6 @@ namespace Vampirizm.Abilities
                 RaycastHit hit = Hits[i];
                 if (IsSelf(hit))
                     continue;
-                // Zero distance means an initial overlap with no usable normal.
                 if (hit.distance <= 0f || hit.normal.y >= WalkableNormalY) continue;
                 if (hit.distance < nearest) nearest = hit.distance;
             }

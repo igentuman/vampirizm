@@ -5,7 +5,6 @@ using Vampirizm.Core;
 
 namespace Vampirizm.Feeding
 {
-    // Pure parser for "PrefabId:blood" lists. Exact, case-sensitive prefab IDs only.
     public static class BloodItemTable
     {
         public const float MaxAmount = 10000f;
@@ -13,7 +12,6 @@ namespace Vampirizm.Feeding
 
         public static Dictionary<string, float> Parse(string raw) => Parse(raw, new List<string>());
 
-        // Rejected entries and overridden duplicates are appended to errors.
         public static Dictionary<string, float> Parse(string raw, List<string> errors)
         {
             var table = new Dictionary<string, float>(StringComparer.Ordinal);
@@ -33,7 +31,6 @@ namespace Vampirizm.Feeding
                     continue;
                 }
                 if (table.ContainsKey(id)) errors.Add(text);
-                // The last duplicate wins so a server admin can append an override.
                 table[id] = Math.Min(amount, MaxAmount);
             }
             return table;

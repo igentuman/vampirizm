@@ -5,7 +5,6 @@ using Vampirizm.Networking;
 
 namespace Vampirizm.Abilities
 {
-    // The owner controls the ability and publishes it through ZDO for other peers.
     internal sealed class InvisibilityAbility
     {
         private static readonly System.Action<Character, bool> SetCharacterVisible =
@@ -99,16 +98,13 @@ namespace Vampirizm.Abilities
             if (_active == invisible) return;
             _active = invisible;
             if (_player != Player.m_localPlayer) SetCharacterVisible(_player, !invisible);
-            // The first read only adopts the current state: a peer already hidden on arrival does not puff.
             if (synced) Puff(false);
         }
 
-        // Teardown passes effects = false: nothing should spawn while the player or plugin is being destroyed.
         internal void End(bool effects = true)
         {
             bool wasActive = _active;
             _active = false;
-            // Forced exits (damage, attacking, depleted blood) also prevent immediate reactivation.
             if (wasActive && _player == Player.m_localPlayer && Plugin.Instance != null)
                 _readyAt = Time.time + Plugin.Instance.Settings.InvisibilityCooldown.Value;
             _drainTimer = 0f;

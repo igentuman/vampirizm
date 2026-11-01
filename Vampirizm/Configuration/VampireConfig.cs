@@ -2,12 +2,12 @@ using BepInEx.Configuration;
 using Jotunn.Utils;
 using Vampirizm.Combat;
 using Vampirizm.Core;
+using Vampirizm.Feeding;
 
 namespace Vampirizm.Configuration
 {
     internal sealed class VampireConfig
     {
-        // Verified against the Valheim 1.0.17 item prefabs. Unknown IDs are simply never matched.
         internal const string DefaultBloodItems =
             "RawMeat:10, DeerMeat:10, NeckTail:6, WolfMeat:15, LoxMeat:20, SerpentMeat:20, ChickenMeat:10, " +
             "HareMeat:12, BjornMeat:18, AsksvinMeat:22, VoltureMeat:22, " +
@@ -193,9 +193,13 @@ namespace Vampirizm.Configuration
                 "Creatures that are never donors, even if also listed in Donors.");
             NoHoldDonors = AdminString(config, "Bite", "No hold donors", "Bjorn, Lox, GoblinBrute",
                 "Donors that can be drunk from but are too large to immobilize.");
-            BiteRange = Bind(config, "Bite", "Range", 2.5f, 1f, 6f, "Maximum distance to the bite target.");
+            BiteRange = Bind(config, "Bite", "Range", DrainRules.DefaultRange, 1f, 6f,
+                "Maximum gap between bodies for the closest bite target inside the forward 45 degree cone.");
+            // Update the previous default in existing configs while retaining other custom ranges.
+            if (BiteRange.Value == 2.5f) BiteRange.Value = DrainRules.DefaultRange;
             BiteInterval = Bind(config, "Bite", "Tick interval", 1f, 0.25f, 5f, "Seconds between confirmed drain ticks.");
-            BiteDamage = Bind(config, "Bite", "Damage per tick", 6f, 0.1f, 1000f, "Damage dealt to the victim per tick; ignores armor.");
+            BiteDamage = Bind(config, "Bite", "Damage per tick", 6f, 0.1f, 1000f,
+                "Base damage per tick; ignores armor. Multiplied by Vampirism (1-5x) and Blood magic (1-2x), linearly over skill levels 1-100.");
             BloodPerDamage = Bind(config, "Bite", "Blood per damage", 1.5f, 0f, 100f, "Blood gained per point of damage actually dealt.");
             XpPerBlood = Bind(config, "Bite", "Experience per blood", 4f, 0f, 100f,
                 "Vampirism skill experience per unit of bitten blood that entered a non-full bar.");
@@ -234,7 +238,7 @@ namespace Vampirizm.Configuration
             HudOffsetX = config.Bind("HUD", "Offset X", 0f, "Blood bar horizontal offset from its spot right of the health bar and forsaken power.");
             HudOffsetY = config.Bind("HUD", "Offset Y", 0f, "Blood bar vertical offset from the bottom of the health bar.");
             UnarmedDamageMultiplier = Bind(config, "Abilities", "Unarmed damage multiplier", 5f, 1f, 100f,
-                "Bare-handed damage multiplier at Vampirism skill 100. Scales linearly from 1 at skill 0.");
+                "Bare-handed damage multiplier at Vampirism skill 100. Scales linearly from 1 at skill 0. Blood Rage uses its own skill multipliers instead.");
             BloodRageLevel = Bind(config, "Abilities", "Blood rage level", 20f, 0f, 100f, "Vampirism skill level required to activate Blood Rage.");
             DashLevel = Bind(config, "Abilities", "Dash level", 10f, 0f, 100f, "Vampirism skill level that unlocks the dash.");
             DashCost = Bind(config, "Abilities", "Dash blood cost", 5f, 0f, 1000f, "Blood spent per dash.");
@@ -271,7 +275,7 @@ namespace Vampirizm.Configuration
             BatFlapInterval = Bind(config, "Abilities", "Bat flap interval", 2.5f, 0.25f, 60f,
                 "Average seconds between wing flap sounds while flying. Randomized like the noise interval.");
             BatBiteDamage = Bind(config, "Abilities", "Bat bite damage", 20f, 0.1f, 1000f,
-                "Damage requested for each successful bat bite tick.");
+                "Base damage for each bat bite tick. Multiplied by Vampirism (1-5x) and Blood magic (1-2x), linearly over skill levels 1-100.");
             BatBiteBlood = Bind(config, "Abilities", "Blood per bat bite", 5f, 0f, 1000f,
                 "Blood restored for each successful bat bite tick, up to remaining capacity.");
             FriendlyCreatures = AdminString(config, "Creatures", "Friendly to vampires", "Bat",
@@ -282,7 +286,8 @@ namespace Vampirizm.Configuration
                 "Fraction of the eitr cost removed at Blood magic 100, like vanilla staffs. Scales linearly with the skill.");
             OrbBaseBats = BindInt(config, "Orb", "Base bats", 7, 1, 50, "Bats summoned by a base quality orb, for both swarm and shield.");
             OrbBatsPerLevel = BindInt(config, "Orb", "Bats per level", 2, 0, 20, "Additional bats per orb upgrade.");
-            OrbBatDamage = Bind(config, "Orb", "Bat damage", 7f, 0f, 1000f, "Pierce damage of one bat bite.");
+            OrbBatDamage = Bind(config, "Orb", "Bat damage", 7f, 0f, 1000f,
+                "Base pierce damage of one bat bite. Blood magic multiplies it from 1x at skill level 1 to 5x at level 100.");
             OrbBiteInterval = Bind(config, "Orb", "Bite interval", 3f, 0.5f, 60f, "Seconds between dives of one bat.");
             OrbSwarmDuration = Bind(config, "Orb", "Swarm duration", 15f, 1f, 300f,
                 "Seconds the swarm attacks before it returns with blood or leaves.");

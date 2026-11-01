@@ -3,12 +3,10 @@ using Vampirizm.Combat;
 
 namespace Vampirizm.Abilities.Orb
 {
-    // Swarm target selection: the aimed cone for a cast, nearest enemy for retargeting and shield guard dives.
     internal static class OrbTargeting
     {
         private static readonly int SightMask = LayerMask.GetMask("Default", "static_solid", "Default_small", "piece", "terrain", "blocker");
 
-        // Never tamed creatures, friendly-listed creatures, swarm bats or the caster; players only with PvP on both sides.
         internal static bool IsValid(Player caster, Character target)
         {
             if (caster == null || target == null || target == caster || target.IsDead()) return false;
@@ -18,7 +16,6 @@ namespace Vampirizm.Abilities.Orb
             return !target.IsBoss() || Plugin.Instance.Settings.OrbTargetBosses.Value;
         }
 
-        // Smallest angle to the aim direction wins; distance breaks near ties.
         internal static Character FindInCone(Player caster, Vector3 origin, Vector3 direction, float range, float cone)
         {
             Character best = null;
@@ -55,7 +52,6 @@ namespace Vampirizm.Abilities.Orb
             return best;
         }
 
-        // Shield bats only dive at creatures that are actually in a fight, not at grazing deer.
         private static bool IsHostile(Player caster, Character target)
         {
             if (target is Player) return true;

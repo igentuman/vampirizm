@@ -5,20 +5,14 @@ using Vampirizm.Items;
 
 namespace Vampirizm.Feeding
 {
-    // A drunk blood item also goes to the vanilla food list, so it follows the vanilla food rules: it shows in the
-    // food HUD, blinks at half time and blocks drinking the same item again until then. The food entry gets its own
-    // shared data with no food stats, because stored blood already grants health and stamina, and a configured burn
-    // time, because raw meat has none.
     internal static class VampireFood
     {
         private static readonly MethodInfo CloneShared = AccessTools.Method(typeof(object), "MemberwiseClone");
         private static readonly Dictionary<string, ItemDrop.ItemData> Entries = new Dictionary<string, ItemDrop.ItemData>();
 
-        // Vanilla Player.EatFood food limit.
         private const int Slots = 3;
         private static float BurnTime => Plugin.Instance.Settings.BloodFoodDuration.Value;
 
-        // The most burnt food that vanilla would let a new food replace, or null.
         internal static Player.Food Replaceable(List<Player.Food> foods)
         {
             Player.Food replaced = null;
@@ -33,7 +27,6 @@ namespace Vampirizm.Feeding
             return id != null && player.CanEat(Entry(id, item), true);
         }
 
-        // Called after CanDrink allowed the item: refreshes the same blood food or takes a free or replaceable slot, like vanilla EatFood.
         internal static void Fill(Player player, ItemDrop.ItemData item)
         {
             string id = BloodItemRegistry.PrefabId(item);
@@ -51,7 +44,6 @@ namespace Vampirizm.Feeding
             foods.Add(new Player.Food { m_name = id, m_item = entry, m_time = entry.m_shared.m_foodBurnTime });
         }
 
-        // Vanilla Load points saved foods at the item prefab, and a changed burn time leaves stale entries behind.
         internal static void Rewrap(Player player)
         {
             if (Plugin.Instance == null) return;

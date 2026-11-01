@@ -7,15 +7,10 @@ using Vampirizm.Networking;
 
 namespace Vampirizm.Patches
 {
-    // Vampires sleep through the day. The local vampire may use its bed in daylight, and when every
-    // player in the world is a vampire in bed during the day, the server skips time to dusk instead of
-    // the next morning. Any other case falls through to vanilla sleeping.
     [HarmonyPatch]
     internal static class SleepPatches
     {
-        // Vanilla Game.UpdateSleeping waits this long after a sleep before allowing another.
         private const double SleepRetrySeconds = 10.0;
-        // Vanilla EnvMan.SkipToMorning plays the time skip over this many seconds.
         private const double SkipDurationSeconds = 12.0;
 
         private static readonly AccessTools.FieldRef<Game, bool> GameSleeping =
@@ -29,8 +24,6 @@ namespace Vampirizm.Patches
         private static readonly AccessTools.FieldRef<EnvMan, double> TimeSkipSpeed =
             AccessTools.FieldRefAccess<EnvMan, double>("m_timeSkipSpeed");
 
-        // EnvMan.CanSleep() is a tiny getter that may be inlined into Bed.Interact, so patch the
-        // per-frame calculation behind it instead.
         [HarmonyPostfix, HarmonyPatch(typeof(EnvMan), "CalculateCanSleep")]
         private static void AfterCalculateCanSleep(EnvMan __instance, ref bool __result)
         {
@@ -64,7 +57,6 @@ namespace Vampirizm.Patches
         [HarmonyPrefix, HarmonyPatch(typeof(Player), nameof(Player.SetSleeping))]
         private static void BeforeSetSleeping(Player __instance, out bool __state) => __state = __instance.IsSleeping();
 
-        // Vanilla greets every sleeper with "Good morning"; a vampire waking at dusk gets its own line.
         [HarmonyPostfix, HarmonyPatch(typeof(Player), nameof(Player.SetSleeping))]
         private static void AfterSetSleeping(Player __instance, bool sleep, bool __state)
         {

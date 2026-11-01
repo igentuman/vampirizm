@@ -7,7 +7,6 @@ using Vampirizm.Core;
 
 namespace Vampirizm.UI
 {
-    // A child of the vanilla HUD root: follows UI scaling and the game's hide-HUD control.
     internal sealed class AbilityHud : MonoBehaviour
     {
         private const float IconSize = 32f;
@@ -40,7 +39,6 @@ namespace Vampirizm.UI
 
         private void LateUpdate()
         {
-            // Some HUD load paths assign references after Awake.
             if (_root == null) Build();
             if (_root == null) return;
             VampireController controller = VampireController.Local;
@@ -110,8 +108,6 @@ namespace Vampirizm.UI
                     }
                     _ready = CreateSprite(texture, name);
 
-                    // Multiplying a colored icon by gray only darkens it. Desaturate once,
-                    // retaining alpha, so the cooldown artwork is genuinely grayscale.
                     Color[] pixels = texture.GetPixels();
                     for (int i = 0; i < pixels.Length; i++)
                     {

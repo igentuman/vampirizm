@@ -8,9 +8,6 @@ using Object = UnityEngine.Object;
 
 namespace Vampirizm.Abilities
 {
-    // VisEquipment reads Renderer.materials every update, which can instantiate our
-    // replacements. Never leave them installed for gameplay to mistake for originals.
-    // Only the camera sees ghost materials; each render restores its exact input.
     internal sealed class InvisibilityVisual
     {
         private sealed class RendererState
@@ -57,7 +54,6 @@ namespace Vampirizm.Abilities
                 _renderers.Clear();
                 _removed.Clear();
                 _seen.Clear();
-                // Keep the bundle alive until every renderer has its originals back.
                 if (_holdsSpiritMaterial) _spiritMaterial.Release();
                 _holdsSpiritMaterial = false;
                 _spiritMaterial = default;
@@ -67,7 +63,6 @@ namespace Vampirizm.Abilities
                 _warned = false;
                 return;
             }
-            // Load outside camera callbacks. Shader.Find does not load SoftRef assets.
             PrepareShader();
             if (_active) return;
             _active = true;
@@ -82,8 +77,6 @@ namespace Vampirizm.Abilities
             string assetStatus = "material not found in SoftRef manifest";
             try
             {
-                // Jotunn resolves the material by filename (FallenWarrior.mat), not
-                // the shader's display name. Load acquires a reference even on failure.
                 _spiritMaterial = AssetManager.Instance.GetSoftReference<Material>("FallenWarrior");
                 if (_spiritMaterial.IsValid)
                 {
@@ -115,15 +108,12 @@ namespace Vampirizm.Abilities
             _warned = true;
         }
 
-        // Also recovers an interrupted camera render before the next frame is drawn.
         internal void RecoverFrame()
         {
             if (_cameras.Count > 0 && _renderFrame != Time.frameCount) Restore();
             if (_active && (_player == null || _player != Player.m_localPlayer)) SetActive(false);
         }
 
-        // A failed camera callback must not let the next VisEquipment update write
-        // new armor textures into a temporary material that will be thrown away.
         internal void BeforeEquipmentUpdate()
         {
             if (_cameras.Count > 0) Restore();
@@ -133,10 +123,9 @@ namespace Vampirizm.Abilities
         {
             RecoverFrame();
             if (!_active) return;
-            // A repeated pre-cull without post-render means the old render was aborted.
             if (_cameras.Contains(camera)) Restore();
             _cameras.Add(camera);
-            if (_cameras.Count > 1) return; // Nested reflection cameras share this scope.
+            if (_cameras.Count > 1) return; 
             _renderFrame = Time.frameCount;
             try
             {
@@ -144,7 +133,6 @@ namespace Vampirizm.Abilities
             }
             catch (Exception exception)
             {
-                // A failed visual must never strand a partially replaced character.
                 SetActive(false);
                 if (!_warned) Plugin.Warn($"Invisibility visual restored after a render error: {exception}");
                 _warned = true;
@@ -177,8 +165,6 @@ namespace Vampirizm.Abilities
                 }
                 if (!(renderer is MeshRenderer) && !(renderer is SkinnedMeshRenderer))
                 {
-                    // Particles and trails have no surface to ghost: the spirit shader draws
-                    // their billboards as solid quads over the body. Hide them instead.
                     state.WasForcedOff = renderer.forceRenderingOff;
                     state.Hidden = true;
                     state.Applied = true;
@@ -199,7 +185,6 @@ namespace Vampirizm.Abilities
                     if (state.Ghost[i] == null) state.Ghost[i] = new Material(_shader);
                     UpdateMaterial(source, state.Ghost[i]);
                 }
-                // Capture originals only outside a render scope, never from a ghost copy.
                 state.Applied = true;
                 renderer.sharedMaterials = state.Ghost;
             }
@@ -236,16 +221,12 @@ namespace Vampirizm.Abilities
 
         private static void UpdateMaterial(Material source, Material ghost)
         {
-            // Includes _ChestTex/_LegsTex and their normals, unlike a generic diffuse
-            // replacement. Equipment/skin changes update originals between camera renders.
             ghost.CopyPropertiesFromMaterial(source);
             ghost.shaderKeywords = Array.Empty<string>();
             ghost.SetOverrideTag("RenderType", "Transparent");
             ghost.renderQueue = 3000;
             if (ghost.shader.name == SpiritShader)
             {
-                // The spirit shader uses a fixed blend and a tint, not Standard's _Mode
-                // or _Color.a. Keep its native passes and use a subdued neutral spirit tint.
                 ghost.SetColor("_TintColor", new Color(LocalAlpha, LocalAlpha, LocalAlpha, 1f));
                 if (!source.HasProperty("_SkinColor"))
                     ghost.SetColor("_SkinColor", source.HasProperty("_Color") ? source.GetColor("_Color") : Color.white);

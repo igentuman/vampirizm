@@ -61,8 +61,6 @@ namespace Vampirizm.Building
                 Plugin.Warn($"Using the vanilla bed model for {prefabName}: {exception.Message}");
             }
             Bed bed = prefab.GetComponent<Bed>();
-            // The exported coffin points its head end along +Z, opposite the vanilla bed attachment.
-            // Turn the attachment around so a sleeper lies in the same direction as the coffin.
             bed.m_spawnPoint.localPosition = new Vector3(0f, .38f, 0f);
             bed.m_spawnPoint.localRotation *= Quaternion.Euler(0f, 180f, 0f);
             PieceManager.Instance.AddPiece(custom);

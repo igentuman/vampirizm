@@ -14,8 +14,6 @@ namespace Vampirizm.Patches
         private static string _capStation;
         private static int _capLevel;
 
-        // Vanilla hangs hidden (R) weapons on the back. The orb has no back pose, so a hidden orb is not shown at all.
-        // SetRightBackItem also writes the ZDO, so other players see the same.
         [HarmonyPostfix, HarmonyPatch(typeof(Humanoid), "SetupVisEquipment")]
         private static void AfterSetupVisEquipment(Humanoid __instance, VisEquipment visEq, bool isRagdoll)
         {
@@ -23,7 +21,6 @@ namespace Vampirizm.Patches
             visEq.SetRightBackItem(0, 0);
         }
 
-        // The orb never starts a vanilla Attack: its casts use the interact animation, which has no attack events.
         [HarmonyPrefix, HarmonyPatch(typeof(Humanoid), nameof(Humanoid.StartAttack))]
         private static bool BeforeStartAttack(Humanoid __instance, bool secondaryAttack, ref bool __result)
         {
@@ -35,7 +32,6 @@ namespace Vampirizm.Patches
             return false;
         }
 
-        // Runs on the player's owner, where the hit is applied. A shield bat takes creature hits for the player.
         [HarmonyPrefix, HarmonyPatch(typeof(Character), "RPC_Damage")]
         private static bool BeforeRpcDamage(Character __instance, HitData hit)
         {
@@ -44,8 +40,6 @@ namespace Vampirizm.Patches
             return controller == null || !controller.Orb.Intercept(hit);
         }
 
-        // Vanilla needs station level minLevel + quality - 1 for upgrades. Cap it at what the station can reach,
-        // so the top quality stays craftable when the Galdr table has fewer extensions than upgrades.
         [HarmonyPostfix, HarmonyPatch(typeof(Recipe), nameof(Recipe.GetRequiredStationLevel))]
         private static void AfterGetRequiredStationLevel(Recipe __instance, ref int __result)
         {

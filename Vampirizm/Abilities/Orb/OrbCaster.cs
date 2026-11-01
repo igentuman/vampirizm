@@ -3,8 +3,6 @@ using Vampirizm.Core;
 
 namespace Vampirizm.Abilities.Orb
 {
-    // Orb casts: the vanilla use/interact animation instead of a vanilla Attack (which needs weapon animation events).
-    // Primary summons the attack swarm, secondary the shield. Eitr, durability and skill are handled here.
     internal sealed class OrbCaster
     {
         private const float CastLock = 0.8f;
@@ -28,7 +26,6 @@ namespace Vampirizm.Abilities.Orb
 
         internal BatSwarm Swarm { get; }
 
-        // Called every fixed step while attack input is held or queued, so failures are reported at most once a second.
         internal bool TryCast(ItemDrop.ItemData orb, bool secondary)
         {
             if (Time.time < _lockedUntil || _pending) return false;
@@ -48,7 +45,6 @@ namespace Vampirizm.Abilities.Orb
                 orb.m_durability = Mathf.Max(0f, orb.m_durability - orb.m_shared.m_useDurabilityDrain * Game.m_durabilityRate);
             _player.RaiseSkill(global::Skills.SkillType.BloodMagic, settings.OrbSkillPerCast.Value);
             _controller.Invisibility.End();
-            // Networked trigger: the hand moves forward on every client.
             _player.GetZAnim().SetTrigger("interact");
             _lockedUntil = Time.time + CastLock;
             _pending = true;
@@ -68,7 +64,6 @@ namespace Vampirizm.Abilities.Orb
             Swarm.Update();
         }
 
-        // The hit is already on the player's owner. Returns true when a bat took all of it.
         internal bool Intercept(HitData hit)
         {
             if (hit == null || Swarm.Mode != SwarmMode.Shield || _player.IsDead() || _player.InDodge()) return false;
@@ -99,7 +94,6 @@ namespace Vampirizm.Abilities.Orb
             Vector3 aim = _player.GetLookDir();
             Vector3 orb = OrbPoint();
             OrbEffects.Flash(orb);
-            // Dead raiser's blood-magic summon sound; the owner spawns it once for all nearby clients.
             EffectSpawner.Spawn("sfx_skull_summon_skeleton", orb, Quaternion.identity, 1f, true);
             Vector3 origin = orb + aim * 0.5f;
             if (_secondary)

@@ -9,7 +9,6 @@ namespace Vampirizm.Patches
     [HarmonyPatch]
     internal static class BitePatches
     {
-        // The alternative attack with empty hands becomes the bite; while drinking the vampire cannot move or fight.
         [HarmonyPrefix, HarmonyPatch(typeof(Player), nameof(Player.SetControls))]
         private static void BeforeSetControls(Player __instance, ref Vector3 movedir, ref bool attack, ref bool attackHold,
             ref bool secondaryAttack, ref bool secondaryAttackHold, ref bool block, ref bool blockHold, ref bool jump, ref bool crouch, ref bool dodge,
@@ -31,7 +30,6 @@ namespace Vampirizm.Patches
             movedir = Vector3.zero;
             attack = attackHold = false;
             block = blockHold = false;
-            // Vanilla stops an emote on any of these inputs.
             jump = crouch = false;
             dodge = false;
         }
@@ -51,7 +49,6 @@ namespace Vampirizm.Patches
             BloodRageNetwork.RegisterRouted();
         }
 
-        // A held victim stands still; its AI resumes as soon as the session ends or times out.
         [HarmonyPrefix, HarmonyPatch(typeof(BaseAI), nameof(BaseAI.UpdateAI))]
         private static bool BeforeBaseAI(BaseAI __instance, ref bool __result) => Hold(__instance, ref __result);
 
@@ -61,7 +58,6 @@ namespace Vampirizm.Patches
         [HarmonyPrefix, HarmonyPatch(typeof(AnimalAI), nameof(AnimalAI.UpdateAI))]
         private static bool BeforeAnimalAI(BaseAI __instance, ref bool __result) => Hold(__instance, ref __result);
 
-        // A held victim is pinned to the drinking vampire after vanilla motion has run for this step.
         [HarmonyPostfix, HarmonyPatch(typeof(Character), nameof(Character.CustomFixedUpdate))]
         private static void AfterCharacterFixedUpdate(Character __instance, float dt)
         {

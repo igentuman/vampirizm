@@ -6,8 +6,6 @@ using Vampirizm.Feeding;
 
 namespace Vampirizm.Networking
 {
-    // Same peer-owner authority model as ordinary Valheim melee. One dedicated request enters
-    // Character.Damage exactly once; the attacker never also sends a vanilla damaging RPC.
     internal static class BloodRageNetwork
     {
         internal const string SessionStartedKey = "com.igentuman.vampirizm.ragestart";
@@ -44,7 +42,6 @@ namespace Vampirizm.Networking
                 Vector3 direction = package.ReadVector3();
                 if (float.IsNaN(direction.sqrMagnitude) || float.IsInfinity(direction.sqrMagnitude) || direction.sqrMagnitude < 0.5f) return;
                 direction.Normalize();
-                // A late joiner reconstructs the current session, without replaying earlier swings.
                 ZDO zdo = view.GetZDO();
                 if (session != state.Session && zdo.GetBool(VampireNetwork.BloodRageKey) && zdo.GetInt(SessionKey) == session)
                 {
@@ -133,7 +130,6 @@ namespace Vampirizm.Networking
                 BloodRageCombat.Obstructed(origin, point, victim.gameObject)) return;
             var hit = new HitData();
             hit.Deserialize(ref package);
-            // Damage comes from the attacking owner, as in native melee. Bound and sanitize transport fields.
             float damage = hit.m_damage.m_slash;
             if (float.IsNaN(damage) || float.IsInfinity(damage) || damage <= 0f || damage > 100000f ||
                 !victimState.AcceptVictim(attackerId.ToString(), session, sequence, Now)) return;

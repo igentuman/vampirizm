@@ -1,13 +1,12 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Vampirizm.Visuals;
 
 namespace Vampirizm.Abilities
 {
-    // Primary swings: a layered full-body strike pose (hips, spine chain, shoulders, head, legs) authored
-    // by BloodRageStrikeRules, native fist-clip footwork underneath it, and curved claw-arm sweeps on top.
-    // The secondary raises and rakes both claws in place. No animator attack triggers or inherited
-    // damage/footstep events are dispatched; only physics moves the character.
-    // Primary hand goals follow the authored torso; all offsets use the committed attack heading.
+    // Primary swings sample the full Skoll and Hati clips at the shared primary attack speed; BloodRageVisual
+    // replaces the knife grip with open claw fingers afterwards. Secondary retains its procedural rake.
+    // Private, event-free clips never dispatch native attacks or move the character root.
     internal sealed class BloodRageAnimation
     {
         private struct Bone
@@ -18,8 +17,8 @@ namespace Vampirizm.Abilities
             internal Vector3 OriginalScale;
             internal bool Leg;
         }
-        // Native fist clips contribute only leg/foot rotations (footwork); the torso is authored.
-        private const float FootworkWeight = 0.4f, WristWeight = 0.6f;
+        // Wrist aiming is used only by the procedural secondary and missing-clip fallback.
+        private const float WristWeight = 0.6f;
         private readonly Player _player;
         private readonly List<Bone> _applied = new List<Bone>(128);
         private readonly BloodRageHitStop _hitStop = new BloodRageHitStop();
@@ -30,8 +29,11 @@ namespace Vampirizm.Abilities
         private int _phase;
         private Vector3 _direction;
         private Quaternion _attackFrame, _armFrame;
+        private Vector3 _rightEntry, _leftEntry;
+        private bool _hasHandEntry;
         private bool _active, _sounded, _dashEffects;
-        private ParticleSystem _bodyTrail, _rightTrail, _leftTrail;
+        private ParticleSystem _bodyTrail;
+        private BloodRageClawTrail _rightClaws, _leftClaws;
         private Animator _animator;
         private Transform[] _bodyBones;
         private bool[] _legBones;
@@ -45,19 +47,28 @@ namespace Vampirizm.Abilities
             // Knife JumpAttack translates the skeleton ahead of the capsule, then pulls it back.
             // The lunge already moves the rigidbody; never layer a visual leap over it.
             if (phase == BloodRageCombatRules.Secondary || animator == null || animator.runtimeAnimatorController == null) return null;
-            string expected = phase % 2 == 0 ? "Punchstep 1" : "Punchstep 2";
+            string expected = BloodRageCombatRules.PrimaryClipName(phase);
             foreach (AnimationClip clip in animator.runtimeAnimatorController.animationClips)
                 if (clip.name == expected) return clip;
             return null;
         }
         internal bool Playing => _active && Time.time - _start < _duration;
         internal bool PrimaryPlaying => Playing && _phase != BloodRageCombatRules.Secondary;
+        private float Progress => Playing ? Mathf.Clamp01((Time.time - _start) / _duration) : 1f;
+        internal float WingStroke => Playing ? BloodRagePresentationRules.WingStroke(_phase, Progress) *
+            (_phase >= 3 ? 1f : 0.55f) : 0f;
+        internal float Accent => Playing ? BloodRagePresentationRules.Accent(_phase, Progress) : 0f;
         internal BloodRageAnimation(Player player) => _player = player;
         internal void Start(int phase, float duration, float start, Vector3 direction)
         {
             _phase = phase; _duration = duration; _start = start; _direction = direction; _active = true;
             _attackFrame = Quaternion.LookRotation(BloodRageMotion.Forward(direction, _player.transform.forward));
             _armFrame = _attackFrame;
+            // Capture the visible pose before restoring last frame's offsets. A chained attack then
+            // takes over from the hands' current positions instead of jumping to its wind-up goals.
+            _hasHandEntry = false;
+            if (phase != BloodRageCombatRules.Secondary) CaptureHandEntry();
+            Restore();
             _sounded = false;
             _hitStop.Clear();
             StopTrails();
@@ -98,17 +109,27 @@ namespace Vampirizm.Abilities
                         EffectSpawner.SpawnLocalSound("sfx_sword_swing", center, 1f);
                         if (GameCamera.instance != null) GameCamera.instance.AddShake(center, 10f, 1.5f, false);
                     }
-                    else EffectSpawner.SpawnLocalSound("sfx_sword_swing", center, 0.8f);
+                    else
+                    {
+                        EffectSpawner.SpawnLocalSound("sfx_sword_swing", center, _phase == 3 ? 1f : 0.85f);
+                        if (_phase == 3 && GameCamera.instance != null)
+                            GameCamera.instance.AddShake(center, 7f, 0.65f, false);
+                    }
                 }
             }
-            if (secondary && _dashEffects && t >= BloodRageCombatRules.HitWindowEnd(_phase)) StopTrails();
-            var equipment = _player.GetComponent<VisEquipment>();
-            Transform root = equipment != null && equipment.m_bodyModel != null ? equipment.m_bodyModel.rootBone : null;
-            if (root == null) return;
-            if (_root != root) Bind(root, equipment);
+            if (_dashEffects && t >= BloodRageCombatRules.HitWindowEnd(_phase)) StopTrails();
+            if (!EnsureRig()) { StopTrails(); return; }
             if (secondary) ApplySecondary(t);
             else ApplyPrimary(Mathf.Clamp01(t));
-            if (_dashEffects) { DashTrailEffect.Step(_rightTrail); DashTrailEffect.Step(_leftTrail); }
+        }
+
+        private bool EnsureRig()
+        {
+            var equipment = _player.GetComponent<VisEquipment>();
+            Transform root = equipment != null && equipment.m_bodyModel != null ? equipment.m_bodyModel.rootBone : null;
+            if (root == null) return false;
+            if (_root != root) { StopTrails(); Bind(root, equipment); _hasHandEntry = false; }
+            return true;
         }
 
         private void Bind(Transform root, VisEquipment equipment)
@@ -153,34 +174,98 @@ namespace Vampirizm.Abilities
 
         private void ApplySecondary(float t)
         {
-            if (!_dashEffects && t >= BloodRageCombatRules.HitWindowStart(_phase) && t < BloodRageCombatRules.HitWindowEnd(_phase))
-            {
-                _dashEffects = true;
-                // Faint blood haze behind the body plus barely visible claw streaks; the trail must not
-                // read as an effect on its own, only as a hint of motion. Hand trails step after the pose below.
-                _bodyTrail = DashTrailEffect.Play(_player.transform, Vector3.up * 0.9f, 1.2f, 8f, new Color(0.5f, 0.02f, 0.04f, 0.1f), false, false);
-                Color claw = new Color(0.8f, 0.04f, 0.07f, 0.18f);
-                if (_rightHand != null) _rightTrail = DashTrailEffect.Play(_rightHand, Vector3.zero, 0.4f, 24f, claw, true, true);
-                if (_leftHand != null) _leftTrail = DashTrailEffect.Play(_leftHand, Vector3.zero, 0.4f, 24f, claw, true, true);
-            }
-            // Anticipation, quick rake, then an early recovery into locomotion.
+            // Coil the whole body, then drive both shoulders down through the rake. Physics alone
+            // supplies the hop/lunge: the pelvis stays inside the capsule and grounded soles stay planted.
             float sweep = BloodRageMotion.SecondarySweepProgress(t);
             float recover = BloodRageCombatRules.HitWindowEnd(_phase);
             float weight = Mathf.SmoothStep(0f, 1f, t / 0.12f) * (1f - Mathf.SmoothStep(0f, 1f, (t - recover) / (1f - recover)));
-            Offset(_chest, new Vector3(Mathf.Lerp(-16f, 36f, sweep), 0f, 0f), weight);
+            Vector3 leftPlant = _leftFoot != null ? _leftFoot.position : Vector3.zero;
+            Vector3 rightPlant = _rightFoot != null ? _rightFoot.position : Vector3.zero;
+            Quaternion leftSole = _leftFoot != null ? _leftFoot.rotation : Quaternion.identity;
+            Quaternion rightSole = _rightFoot != null ? _rightFoot.rotation : Quaternion.identity;
+            float drive = Mathf.Lerp(-1f, 1f, sweep);
+            Shift(_hips, Vector3.down * (0.07f * weight));
+            Offset(_hips, new Vector3(drive * 9f, 0f, 0f), weight);
+            if (_player.IsOnGround())
+            {
+                Plant(_leftUpLeg, _leftLeg, _leftFoot, leftPlant, leftSole, -1f, weight);
+                Plant(_rightUpLeg, _rightLeg, _rightFoot, rightPlant, rightSole, 1f, weight);
+            }
+            else
+            {
+                Offset(_leftUpLeg, new Vector3(Mathf.Lerp(-26f, 12f, sweep), 0f, -6f), weight);
+                Offset(_rightUpLeg, new Vector3(Mathf.Lerp(-18f, 18f, sweep), 0f, 6f), weight);
+                Offset(_leftLeg, new Vector3(Mathf.Lerp(48f, 20f, sweep), 0f, 0f), weight);
+                Offset(_rightLeg, new Vector3(Mathf.Lerp(38f, 14f, sweep), 0f, 0f), weight);
+            }
+            Offset(_spine, new Vector3(drive * 7f, 0f, 0f), weight);
+            Offset(_spine1, new Vector3(drive * 7f, 0f, 0f), weight);
+            Offset(_chest, new Vector3(Mathf.Lerp(-16f, 25f, sweep), 0f, 0f), weight);
+            Offset(_rightShoulder, new Vector3(0f, -drive * 10f, -8f), weight);
+            Offset(_leftShoulder, new Vector3(0f, drive * 10f, 8f), weight);
+            Offset(_head, new Vector3(-drive * 16f, 0f, 0f), weight);
+            _armFrame = _attackFrame * Quaternion.Euler(drive * 23f, 0f, 0f);
             BloodRageMotion.Hands(_phase, Mathf.Clamp01(t), out Vector3 right, out Vector3 left);
             Arm(_rightArm, _rightForearm, _rightHand, right, 1f, weight);
             Arm(_leftArm, _leftForearm, _leftHand, left, -1f, weight);
+            Vector3 claws = _attackFrame * new Vector3(0f, Mathf.Lerp(0.3f, -0.7f, sweep), 1f);
+            Wrist(_rightHand, _rightFinger, claws, weight * WristWeight);
+            Wrist(_leftHand, _leftFinger, claws, weight * WristWeight);
         }
 
-        // Layer order: fist-clip footwork, authored body (hips → spine → shoulders → head, legs), claw arms, wrists.
+        internal void UpdateTrails(IReadOnlyList<Transform> rightClaws, IReadOnlyList<Transform> leftClaws)
+        {
+            float t = Progress;
+            if (!Playing || rightClaws == null || leftClaws == null ||
+                t < BloodRageCombatRules.HitWindowStart(_phase) || t >= BloodRageCombatRules.HitWindowEnd(_phase) ||
+                SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
+            {
+                if (_dashEffects) StopTrails();
+                return;
+            }
+            bool heavy = _phase >= 3;
+            if (!_dashEffects)
+            {
+                _dashEffects = true;
+                if (_phase == BloodRageCombatRules.Secondary)
+                {
+                    _bodyTrail = DashTrailEffect.Play(_player.transform, Vector3.up * 0.9f, 1.4f, 10f,
+                        new Color(0.55f, 0.015f, 0.045f, 0.25f), false, false);
+                    if (_bodyTrail != null)
+                    {
+                        var renderer = _bodyTrail.GetComponent<ParticleSystemRenderer>();
+                        renderer.sharedMaterial = BloodRageActivationEffect.SmokeMaterial(BloodSplashEffect.GetMaterial());
+                        renderer.minParticleSize = 0f;
+                        renderer.maxParticleSize = 0.04f;
+                    }
+                }
+            }
+            if ((_source != null || _phase != 1) && rightClaws.Count > 0)
+            {
+                if (_rightClaws == null) _rightClaws = BloodRageClawTrail.Create(heavy);
+                _rightClaws?.Sample(rightClaws);
+            }
+            if ((_source != null || _phase == 1 || heavy) && leftClaws.Count > 0)
+            {
+                if (_leftClaws == null) _leftClaws = BloodRageClawTrail.Create(heavy);
+                _leftClaws?.Sample(leftClaws);
+            }
+        }
+
         private void ApplyPrimary(float t)
         {
+            if (_source != null)
+            {
+                // Preserve the native body/arm/wrist movement. Only blend the entry and recovery;
+                // fingers are opened by BloodRageVisual after this sample, before drawing claw trails.
+                SamplePrimary(t, PrimaryWeight(t));
+                return;
+            }
+            // Custom rigs without the native clips retain the previous procedural claw swing.
+            if (!_hasHandEntry) CaptureHandEntry();
             // The authored pose carries its own anticipation/recovery; this envelope only blends the layers
             // into locomotion at the very start and after the swing is spent.
             float weight = BloodRageStrikeRules.PoseWeight(t);
-            // Real-time sampling: the clip's own stepping speed, never a 2x shuffle compressed into the swing.
-            SampleFootwork(Mathf.Clamp01(t * _duration / Mathf.Max(0.01f, _source != null ? _source.length : 1f)), weight * FootworkWeight);
             bool grounded = _player.IsOnGround();
             Vector3 leftPlant = _leftFoot != null ? _leftFoot.position : Vector3.zero;
             Vector3 rightPlant = _rightFoot != null ? _rightFoot.position : Vector3.zero;
@@ -212,24 +297,71 @@ namespace Vampirizm.Abilities
             Offset(_leftShoulder, new Vector3(0f, pose.LeftShoulderYaw, pose.LeftShoulderRoll), weight);
             Offset(_neck, new Vector3(0f, pose.NeckYaw, 0f), weight);
             Offset(_head, new Vector3(pose.HeadPitch, pose.HeadYaw, 0f), weight);
-            // Both arms participate: the striking hand sweeps while the free hand follows in guard.
-            // The hit volumes share these torso-driven curves.
+            // The striking hand sweeps while its partner retracts into the next phase's chamber.
+            // Blend the role exchange during anticipation only; hit-window goals remain the shared
+            // combat curves, and the same clock also pauses both hands during hit-stop.
             BloodRageMotion.Hands(_phase, t, out Vector3 right, out Vector3 left);
+            if (_hasHandEntry && t < BloodRageCombatRules.HitStart)
+            {
+                float exchange = Mathf.SmoothStep(0f, 1f, t / BloodRageCombatRules.HitStart);
+                right = Vector3.Lerp(_rightEntry, right, exchange);
+                left = Vector3.Lerp(_leftEntry, left, exchange);
+            }
             bool rightHand = _phase != 1, leftHand = _phase == 1 || _phase >= 3;
             Arm(_rightArm, _rightForearm, _rightHand, right, 1f, weight);
             Arm(_leftArm, _leftForearm, _leftHand, left, -1f, weight);
             BloodRageStrikeRules.ClawDirection(_phase, out float up, out float forward);
             Vector3 claws = _attackFrame * new Vector3(0f, up, forward);
-            if (rightHand) Wrist(_rightHand, _rightFinger, claws, weight * WristWeight);
-            if (leftHand) Wrist(_leftHand, _leftFinger, claws, weight * WristWeight);
+            Vector3 readyClaws = _armFrame * new Vector3(0f, 0.25f, 1f);
+            Wrist(_rightHand, _rightFinger, rightHand ? claws : readyClaws, weight * (rightHand ? WristWeight : 0.35f));
+            Wrist(_leftHand, _leftFinger, leftHand ? claws : readyClaws, weight * (leftHand ? WristWeight : 0.35f));
         }
 
-        // Rotations only, legs/feet only: the fist clip supplies stepping footwork under the authored body.
-        // Sampled translations are pinned throughout the armature; only our bounded pelvis weight shift
-        // can move the mesh inside the capsule. Airborne swings leave the legs to the jump pose.
-        private void SampleFootwork(float progress, float weight)
+        private void CaptureHandEntry()
         {
-            if (_source == null || _animator == null || _bodyBones == null || weight <= 0f || !_player.IsOnGround()) return;
+            if (_rightHand == null || _leftHand == null) return;
+            Quaternion inverse = Quaternion.Inverse(_attackFrame);
+            Vector3 center = _player.GetCenterPoint();
+            // Inverse of BloodRageMotion.WorldPoint: metre-scale offsets follow player translation
+            // during a step, but do not inherit the skeleton's scale or the previous attack heading.
+            _rightEntry = inverse * (_rightHand.position - center) + Vector3.up * 1.1f;
+            _leftEntry = inverse * (_leftHand.position - center) + Vector3.up * 1.1f;
+            _hasHandEntry = true;
+        }
+
+        private float PrimaryWeight(float t)
+        {
+            float end = BloodRageCombatRules.HitWindowEnd(_phase);
+            return Mathf.SmoothStep(0f, 1f, t / 0.06f) *
+                (1f - Mathf.SmoothStep(0f, 1f, (t - end) / (1f - end)));
+        }
+
+        // Owner damage samples the same native hands, including skipped render frames and headless
+        // execution. Temporary samples restore the visible pose immediately and dispatch no events.
+        internal bool TryPrimaryHands(float progress, out Vector3 right, out Vector3 left)
+        {
+            right = left = Vector3.zero;
+            if (_phase == BloodRageCombatRules.Secondary || _source == null || !EnsureRig() ||
+                _rightHand == null || _leftHand == null) return false;
+            int first = _applied.Count;
+            try
+            {
+                SamplePrimary(progress, PrimaryWeight(progress));
+                Quaternion inverse = Quaternion.Inverse(_attackFrame);
+                Vector3 center = _player.GetCenterPoint();
+                right = inverse * (_rightHand.position - center) + Vector3.up * 1.1f;
+                left = inverse * (_leftHand.position - center) + Vector3.up * 1.1f;
+                return true;
+            }
+            finally { Restore(first); }
+        }
+
+        // Full-body rotations, with armature translations/scales pinned so the existing physics step
+        // remains the sole source of travel. Airborne primaries keep the underlying jump/fall legs.
+        private void SamplePrimary(float progress, float weight)
+        {
+            if (_source == null || _animator == null || _bodyBones == null || weight <= 0f) return;
+            bool grounded = _player.IsOnGround();
             int first = _applied.Count;
             for (int i = 0; i < _bodyBones.Length; ++i)
             {
@@ -249,7 +381,7 @@ namespace Vampirizm.Abilities
             for (int i = first; i < _applied.Count; ++i)
             {
                 Bone bone = _applied[i];
-                float blend = bone.Leg ? weight : 0f;
+                float blend = !grounded && bone.Leg ? 0f : weight;
                 bone.Transform.localRotation = Quaternion.Slerp(bone.Original, bone.Transform.localRotation, blend);
                 bone.Transform.localPosition = bone.OriginalPosition;
                 bone.Transform.localScale = bone.OriginalScale;
@@ -330,9 +462,10 @@ namespace Vampirizm.Abilities
             Quaternion rotation = Quaternion.FromToRotation(fingers, clawDirection) * hand.rotation;
             Save(hand, Quaternion.Slerp(hand.rotation, rotation, weight));
         }
-        internal void Restore()
+        internal void Restore() => Restore(0);
+        private void Restore(int first)
         {
-            for (int i = _applied.Count - 1; i >= 0; --i)
+            for (int i = _applied.Count - 1; i >= first; --i)
             {
                 Bone bone = _applied[i];
                 if (bone.Transform != null)
@@ -343,13 +476,16 @@ namespace Vampirizm.Abilities
                         bone.Transform.localPosition = bone.OriginalPosition;
                 }
             }
-            _applied.Clear();
+            _applied.RemoveRange(first, _applied.Count - first);
         }
         private void StopTrails()
         {
             _dashEffects = false;
-            DashTrailEffect.Stop(_bodyTrail); DashTrailEffect.Stop(_rightTrail); DashTrailEffect.Stop(_leftTrail);
-            _bodyTrail = _rightTrail = _leftTrail = null;
+            if (_rightClaws != null) _rightClaws.Stop();
+            if (_leftClaws != null) _leftClaws.Stop();
+            _rightClaws = _leftClaws = null;
+            DashTrailEffect.Stop(_bodyTrail);
+            _bodyTrail = null;
         }
         internal void FreezeFrame(float duration)
         {
@@ -358,6 +494,7 @@ namespace Vampirizm.Abilities
         internal void Clear()
         {
             Restore(); _active = false; _source = null;
+            _hasHandEntry = false;
             _hitStop.Clear();
             StopTrails();
             foreach (AnimationClip clip in _clips.Values) if (clip != null) Object.Destroy(clip);

@@ -20,8 +20,6 @@ namespace Vampirizm.Patches
             }
         }
 
-        // During a dash the player only travels: no steering, attacks, bite, block, jump or dodge roll.
-        // Runs before the bite prefix so a held secondary attack cannot start a bite mid-dash.
         [HarmonyPrefix, HarmonyPriority(Priority.First), HarmonyPatch(typeof(Player), nameof(Player.SetControls))]
         private static void BeforeSetControls(Player __instance, ref Vector3 movedir, ref bool attack, ref bool attackHold,
             ref bool secondaryAttack, ref bool secondaryAttackHold, ref bool block, ref bool blockHold, ref bool jump,
@@ -30,6 +28,13 @@ namespace Vampirizm.Patches
             if (__instance != Player.m_localPlayer) return;
             var controller = __instance.GetComponent<VampireController>();
             if (controller == null) return;
+            if (Building.BloodAltarRitualEffect.Locked)
+            {
+                movedir = Vector3.zero;
+                attack = attackHold = secondaryAttack = secondaryAttackHold = block = blockHold = false;
+                jump = crouch = run = autoRun = dodge = false;
+                return;
+            }
             if (controller.BatForm.Active)
             {
                 controller.BatForm.SetControls(movedir, run);
@@ -51,8 +56,12 @@ namespace Vampirizm.Patches
         private static void AfterUpdateWalking(Character __instance, float dt)
         {
             if (__instance != Player.m_localPlayer) return;
-            __instance.GetComponent<VampireController>()?.Dash.FixedStep(dt);
-            __instance.GetComponent<VampireController>()?.BatForm.FixedStep();
+            var controller = __instance.GetComponent<VampireController>();
+            if (controller == null) return;
+            controller.Dash.FixedStep(dt);
+            Vector3 walkingVelocity = controller.Drain.Active ? __instance.GetComponent<Rigidbody>().linearVelocity : Vector3.zero;
+            controller.BatForm.FixedStep();
+            controller.Drain.FixedStep(dt, walkingVelocity);
         }
     }
 }

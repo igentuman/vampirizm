@@ -5,8 +5,6 @@ using Vampirizm.Core;
 
 namespace Vampirizm.Patches
 {
-    // Vampires never get Cold or Freezing. The environment flags are hidden only while vanilla
-    // updates the local vampire's status effects, so cold also stops blocking Rested.
     [HarmonyPatch]
     internal static class ColdPatches
     {

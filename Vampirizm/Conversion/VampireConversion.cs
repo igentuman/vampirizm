@@ -6,10 +6,8 @@ namespace Vampirizm.Conversion
 {
     public enum BiteConversionResult { Converted, Refused, Disabled, AlreadyVampire, Unavailable, Rejected }
 
-    // Both ways to become a vampire end in the same VampireController.Convert transition.
     internal static class VampireConversion
     {
-        // Rune use from the inventory or hotbar. Returns true when handled; the rune is spent only on success.
         internal static bool TryRitual(Player player, Inventory inventory, ItemDrop.ItemData item)
         {
             if (!VampireRune.IsRune(item)) return false;
@@ -24,7 +22,6 @@ namespace Vampirizm.Conversion
                 player.Message(MessageHud.MessageType.Center, Message(result));
                 return true;
             }
-            // Convert is idempotent, so a repeated request cannot spend a second rune.
             if (!controller.Convert()) return true;
             inventory.RemoveOneItem(item);
             player.GetZAnim().SetTrigger("interact");
@@ -33,7 +30,6 @@ namespace Vampirizm.Conversion
             return true;
         }
 
-        // Runs on the bitten player's own client after the request was authenticated.
         internal static BiteConversionResult AcceptBite(Player victim, string attackerName)
         {
             var settings = Plugin.Instance.Settings;

@@ -25,7 +25,7 @@ namespace Vampirizm.Abilities
         private ItemDrop.ItemData _right, _left, _profile;
         private int _session, _sequence, _phase = -1;
         private float _start, _duration, _previous, _finishedAt, _secondaryReady;
-        private readonly float[] _fistDurations = new float[4];
+        private readonly float[] _primaryDurations = new float[4];
         private bool _warnedDuration;
         private bool _attacking, _buffered, _heldPrimary, _heldSecondary;
         private bool _inputAllowed = true;
@@ -34,6 +34,8 @@ namespace Vampirizm.Abilities
         internal bool Busy => _attacking;
         internal bool VisualBusy => _animation.Playing;
         internal bool PrimaryVisualBusy => _animation.PrimaryPlaying;
+        internal float VisualWingStroke => _animation.WingStroke;
+        internal float VisualAccent => _animation.Accent;
         internal int Session => _session;
 
         internal BloodRageCombat(Player player, VampireController controller)
@@ -63,7 +65,7 @@ namespace Vampirizm.Abilities
             _profile.m_shared.m_blockPower = 15f;
             _profile.m_shared.m_timedBlockBonus = 2f;
             _warnedDuration = false;
-            for (int phase = 0; phase < 4; ++phase) _fistDurations[phase] = FistDuration(phase);
+            for (int phase = 0; phase < 4; ++phase) _primaryDurations[phase] = PrimaryDuration(phase);
             var view = _player.GetComponent<ZNetView>();
             if (view != null && view.IsValid() && view.IsOwner())
             {
@@ -109,7 +111,7 @@ namespace Vampirizm.Abilities
             _player.UseStamina(stamina);
             _controller.Invisibility.End();
             _phase = secondary ? BloodRageCombatRules.Secondary : BloodRageCombatRules.NextPhase(_phase, Time.time - _finishedAt);
-            _duration = BloodRageCombatRules.Duration(_phase, _fistDurations[Mathf.Min(_phase, 3)]);
+            _duration = BloodRageCombatRules.Duration(_phase, _primaryDurations[Mathf.Min(_phase, 3)]);
             _hitStop.Clear();
             _start = Time.time;
             _previous = -1f;
@@ -165,11 +167,12 @@ namespace Vampirizm.Abilities
             float scale = skill * attack.m_damageMultiplier * (1f + Mathf.Max(0, _player.GetLevel() - 1) * 0.5f);
             scale *= 1f + (_player.GetMaxHealth() - _player.GetHealth()) * attack.m_damageMultiplierPerMissingHP;
             scale *= 1f + (1f - _player.GetHealthPercentage()) * attack.m_damageMultiplierByTotalHealthMissing;
-            scale *= VampireDamageRules.UnarmedMultiplier(VampirismSkill.Level(_player), Plugin.Instance.Settings.UnarmedDamageMultiplier.Value);
             hit.m_damage.Modify(scale);
-            // Apply ordinary status attack modifiers to the bare-fist baseline, then add the flat claw bonus.
+            // Keep native Unarmed/status modifiers, then scale the whole claw hit by the two vampire skills.
+            // The ordinary vampire fist multiplier is replaced by Rage's own Vampirism multiplier.
             _player.GetSEMan().ModifyAttack(global::Skills.SkillType.Unarmed, ref hit);
-            float damage = BloodRageCombatRules.Damage(hit.GetTotalDamage(), secondary);
+            float damage = BloodRageCombatRules.Damage(hit.GetTotalDamage(), secondary,
+                VampirismSkill.Level(_player), _player.GetSkillLevel(global::Skills.SkillType.BloodMagic));
             hit.m_damage = new HitData.DamageTypes { m_slash = damage };
             hit.m_pushForce = fist.m_shared.m_attackForce * skill * attack.m_forceMultiplier;
             return hit;
@@ -202,12 +205,14 @@ namespace Vampirizm.Abilities
             float to = Mathf.Clamp(elapsed / _duration, BloodRageCombatRules.HitWindowStart(_phase), BloodRageCombatRules.HitWindowEnd(_phase));
             int segments = Mathf.Max(1, Mathf.CeilToInt((to - from) / 0.035f));
             int before = _hit.Count;
-            BloodRageMotion.Hands(_phase, from, out Vector3 right, out Vector3 left);
+            AttackHands(from, out Vector3 right, out Vector3 left);
             for (int i = 1; i <= segments; ++i)
             {
-                BloodRageMotion.Hands(_phase, Mathf.Lerp(from, to, i / (float)segments), out Vector3 nextRight, out Vector3 nextLeft);
-                if (_phase != 1) Sweep(right, nextRight);
-                if (_phase == 1 || _phase >= 3) Sweep(left, nextLeft);
+                AttackHands(Mathf.Lerp(from, to, i / (float)segments), out Vector3 nextRight, out Vector3 nextLeft);
+                // Both native hands may strike in a dual-knives clip. The per-swing ledger still
+                // damages each target once, even when both claw volumes touch it.
+                Sweep(right, nextRight);
+                Sweep(left, nextLeft);
                 right = nextRight; left = nextLeft;
             }
             // Character capsules need a forgiving waist-to-chest contact volume, as native melee
@@ -221,6 +226,12 @@ namespace Vampirizm.Abilities
             if (_hit.Count > before) _player.FreezeFrame(BloodRageCombatRules.HitStop);
         }
 
+        private void AttackHands(float progress, out Vector3 right, out Vector3 left)
+        {
+            if (!_animation.TryPrimaryHands(progress, out right, out left))
+                BloodRageMotion.Hands(_phase, progress, out right, out left);
+        }
+
         // Character.RPC_FreezeFrame paused the vanilla animator; pause the claw clocks on this peer too.
         internal void FreezeFrame(float duration)
         {
@@ -232,7 +243,7 @@ namespace Vampirizm.Abilities
 
         private void Sweep(Vector3 from, Vector3 end)
         {
-            // The same curves drive the rig and gameplay capsules, including skipped render frames.
+            // Native hand samples (or procedural secondary curves) drive the gameplay capsules.
             Collider[] colliders = Physics.OverlapCapsule(BloodRageMotion.WorldPoint(_player, from, _direction),
                 BloodRageMotion.WorldPoint(_player, end, _direction), BloodRageCombatRules.ClawSweepRadius, HitMask, QueryTriggerInteraction.Ignore);
             DamageColliders(colliders, false);
@@ -316,7 +327,7 @@ namespace Vampirizm.Abilities
             return best;
         }
 
-        private float FistDuration(int phase)
+        private float PrimaryDuration(int phase)
         {
             Animator animator = _player.GetComponentInChildren<Animator>();
             AnimationClip clip = BloodRageAnimation.FindSource(animator, phase);
@@ -324,9 +335,9 @@ namespace Vampirizm.Abilities
             if (!_warnedDuration)
             {
                 _warnedDuration = true;
-                Plugin.Warn("Blood Rage: unarmed clip duration unavailable; using 0.8s fist baseline.");
+                Plugin.Warn("Blood Rage: Skoll and Hati attack clip unavailable; using procedural claw fallback.");
             }
-            return 0.8f;
+            return BloodRageCombatRules.PrimaryClipDuration(phase);
         }
 
         internal void Confirm(long sender, int session, int sequence, ZDOID target, bool donor, Vector3 point)
@@ -343,6 +354,7 @@ namespace Vampirizm.Abilities
         internal void PrimaryStep(float dt) => _lunge.PrimaryStep(dt);
         internal void RestorePose() => _animation.Restore();
         internal void Animate() => _animation.Apply();
+        internal void UpdateTrails(IReadOnlyList<Transform> right, IReadOnlyList<Transform> left) => _animation.UpdateTrails(right, left);
         internal void Observe(int phase, float duration, float age, Vector3 direction) => _animation.Start(phase, duration, Time.time - age, direction);
         internal void Cancel()
         {

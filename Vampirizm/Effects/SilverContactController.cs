@@ -3,7 +3,6 @@ using Vampirizm.Combat;
 
 namespace Vampirizm.Effects
 {
-    // Silver in the inventory burns a vampire. Runs only on the local owner, so each tick is applied once.
     internal sealed class SilverContactController
     {
         private readonly SilverContact _contact = new SilverContact();
@@ -18,7 +17,6 @@ namespace Vampirizm.Effects
             if (!due) return;
             float damage = SilverContact.TickDamage(stacks, settings.SilverContactDamage.Value);
             if (damage <= 0f) return;
-            // Generic damage: armor and resistances only reduce typed damage.
             var hit = new HitData();
             hit.m_damage.m_damage = damage;
             hit.m_hitType = HitData.HitType.Burning;

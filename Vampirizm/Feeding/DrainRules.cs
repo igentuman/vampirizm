@@ -6,14 +6,29 @@ namespace Vampirizm.Feeding
 {
     public enum DrainVerdict { Accepted, Busy, Stale, Expired }
 
-    // Pure feeding rules shared by the vampire client and the victim owner.
     public static class DrainRules
     {
-        // Unknown creatures are forbidden; an explicit ban always wins over permission.
+        public const float DefaultRange = 1f;
+        public const float ScanAngle = 45f;
+        public const float ApproachDuration = 0.18f;
+
+        public static bool CanLift(string prefabId) => prefabId == "Boar" || prefabId == "Neck" || prefabId == "Hare";
+
+        public static bool IsInScan(float distanceSquared, float forwardDot, float range)
+            => BloodRules.IsFinite(distanceSquared) && BloodRules.IsFinite(forwardDot) && BloodRules.IsFinite(range) &&
+               distanceSquared >= 0f && range > 0f && distanceSquared <= range * range &&
+               forwardDot >= (float)Math.Cos(ScanAngle * 0.5 * Math.PI / 180.0);
+
+        public static float ApproachTravel(float elapsed)
+        {
+            if (!BloodRules.IsFinite(elapsed)) return 0f;
+            float t = Math.Max(0f, Math.Min(1f, elapsed / ApproachDuration));
+            return t * t * (3f - 2f * t);
+        }
+
         public static bool IsDonor(string prefabId, ISet<string> allowed, ISet<string> denied)
             => !string.IsNullOrEmpty(prefabId) && !denied.Contains(prefabId) && allowed.Contains(prefabId);
 
-        // Damage actually dealt can never exceed the remaining health, so the last bite gives no extra blood.
         public static float DealtDamage(float requested, float health)
         {
             if (!BloodRules.IsFinite(requested) || !BloodRules.IsFinite(health)) return 0f;
@@ -24,7 +39,6 @@ namespace Vampirizm.Feeding
             => BloodRules.IsFinite(dealtDamage) && BloodRules.IsFinite(bloodPerDamage)
                 ? Math.Max(0f, dealtDamage) * Math.Max(0f, bloodPerDamage) : 0f;
 
-        // Experience only for blood that actually entered a non-full bar.
         public static float Experience(float acceptedBlood, float xpPerBlood, bool victimAllowsXp)
             => victimAllowsXp ? Blood(acceptedBlood, xpPerBlood) : 0f;
 
@@ -34,7 +48,6 @@ namespace Vampirizm.Feeding
             return Math.Max(1, (int)Math.Ceiling(maxDuration / interval));
         }
 
-        // Tick 1 only claims the victim; damage tick k lands at the end of its interval, the last one at the session end.
         public const int ClaimTick = 1;
 
         public static int SessionTicks(float maxDuration, float interval) => ClaimTick + MaxTicks(maxDuration, interval);
@@ -47,7 +60,6 @@ namespace Vampirizm.Feeding
         }
     }
 
-    // Victim-owner side: one active session per victim, ticks strictly in order, each processed once.
     public sealed class DrainLedger
     {
         private bool _active;
@@ -66,7 +78,6 @@ namespace Vampirizm.Feeding
             if (active && (attacker != _attacker || session != _session)) return DrainVerdict.Busy;
             if (!active)
             {
-                // A new owner or a timed-out session cannot be resumed mid-way.
                 if (tick != 1) return DrainVerdict.Stale;
                 _active = true;
                 _attacker = attacker;
@@ -83,7 +94,6 @@ namespace Vampirizm.Feeding
         public void Release() => _active = false;
     }
 
-    // Vampire side: only the confirmation for the outstanding tick is accepted, once.
     public sealed class DrainTracker
     {
         public int Session { get; private set; }

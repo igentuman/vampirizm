@@ -1,0 +1,159 @@
+# Blood altar schema 1. Restart required; server settings override clients.
+version: 1
+enabled: true
+currency_prefab: Coins
+interaction_distance_m: 2.5
+repeatable: true
+max_trophies_per_batch: 10
+exclude_boss_trophies: true
+
+participation:
+  payer: initiator              # Fixed policy: helpers cannot pay
+  killer: initiator             # Fixed policy: helpers cannot fulfill the kill
+  recipient: initiator
+
+blood_sacrifice:
+  radius_m: 3.0
+  kills_per_batch: 1             # Fixed at one for this mechanic
+  eligibility: feeding_donors    # Existing server-synchronized donor allow/deny policy
+  allow_tamed: false             # Feeding donor policy excludes tamed creatures
+
+progression:
+  max_trophies_per_type: 10      # Lifetime per character and trophy type
+  retain_on_death: true
+  retain_on_world_change: true
+  retain_on_cure: true
+  active_only_while_vampire: true
+  caps:
+    run_speed_percent: 30.0
+    jump_height_percent: 50.0
+    drain_damage_percent: 100.0
+    unarmed_damage_percent: 50.0
+    max_health_flat: 100.0
+    max_stamina_flat: 100.0
+    max_blood_flat: 100.0
+    max_eitr_flat: 50.0
+    eitr_regen_flat: 5.0
+    swim_speed_percent: 50.0
+    parry_bonus_percent: 50.0
+    resist_blunt_percent: 50.0
+    resist_slash_percent: 50.0
+    resist_pierce_percent: 50.0
+    resist_fire_percent: 50.0
+    resist_frost_percent: 50.0
+    resist_lightning_percent: 50.0
+    resist_poison_percent: 50.0
+    resist_spirit_percent: 50.0
+    damage_blunt_percent: 50.0
+    damage_slash_percent: 50.0
+    damage_pierce_percent: 50.0
+    damage_fire_percent: 50.0
+    damage_frost_percent: 50.0
+    damage_lightning_percent: 50.0
+    damage_poison_percent: 50.0
+    damage_spirit_percent: 50.0
+
+persistence:
+  preserve_unfinished_on_world_save: true
+  resume_unfinished_on_world_load: true
+
+# Explicit exclusions, including Hildir minibosses; extend after prefab/drop inspection.
+excluded_trophies:
+  - TrophyEikthyr
+  - TrophyTheElder
+  - TrophyBonemass
+  - TrophyDragonQueen
+  - TrophyGoblinKing
+  - TrophySeekerQueen
+  - TrophyFader
+  - TrophySkeletonHildir
+  - TrophyCultist_Hildir
+  - TrophyGoblinBruteBrosBrute
+  - TrophyGoblinBruteBrosShaman
+
+ritual:
+  charge_seconds: 1.0
+  lift_seconds: 2.0
+  converge_seconds: 1.0
+  settle_seconds: 1.0
+  model_lift_m: 0.8
+
+# Mapping keys are stable recipe IDs and exact trophy prefab IDs.
+# The per_trophy value uses the unit named in stat.
+recipes:
+  # Meadows; boss trophies excluded
+  TrophyBoar:                {gold_per_trophy: 50, reward: {stat: run_speed_percent, per_trophy: 0.2}}
+  TrophyDeer:                {gold_per_trophy: 50, reward: {stat: jump_height_percent, per_trophy: 0.5}}
+  TrophyNeck:                {gold_per_trophy: 50, reward: {stat: swim_speed_percent, per_trophy: 1.0}}
+
+  # Black Forest and associated early encounters
+  TrophyGreydwarf:           {gold_per_trophy: 75, reward: {stat: max_blood_flat, per_trophy: 1.0}}
+  TrophyGreydwarfBrute:       {gold_per_trophy: 75, reward: {stat: resist_blunt_percent, per_trophy: 0.5}}
+  TrophyGreydwarfShaman:      {gold_per_trophy: 75, reward: {stat: resist_poison_percent, per_trophy: 0.5}}
+  TrophyForestTroll:         {gold_per_trophy: 75, reward: {stat: damage_blunt_percent, per_trophy: 0.5}}
+  TrophyFrostTroll:           {gold_per_trophy: 75, reward: {stat: damage_blunt_percent, per_trophy: 0.5}}
+  TrophyBjorn:               {gold_per_trophy: 75, reward: {stat: unarmed_damage_percent, per_trophy: 0.5}}
+  TrophySkeleton:            {gold_per_trophy: 75, reward: {stat: resist_pierce_percent, per_trophy: 0.5}}
+  TrophySkeletonPoison:      {gold_per_trophy: 75, reward: {stat: damage_poison_percent, per_trophy: 0.5}}
+  TrophyGhost:               {gold_per_trophy: 75, reward: {stat: resist_spirit_percent, per_trophy: 0.5}}
+
+  # Swamp
+  TrophyDraugr:              {gold_per_trophy: 100, reward: {stat: max_health_flat, per_trophy: 1.0}}
+  TrophyDraugrFem:           {gold_per_trophy: 100, reward: {stat: max_health_flat, per_trophy: 1.0}}
+  TrophyDraugrElite:         {gold_per_trophy: 100, reward: {stat: damage_slash_percent, per_trophy: 0.5}}
+  TrophyLeech:               {gold_per_trophy: 100, reward: {stat: drain_damage_percent, per_trophy: 0.5}}
+  TrophyBlob:                {gold_per_trophy: 100, reward: {stat: resist_poison_percent, per_trophy: 0.5}}
+  TrophySurtling:            {gold_per_trophy: 100, reward: {stat: resist_fire_percent, per_trophy: 0.5}}
+  TrophyWraith:              {gold_per_trophy: 100, reward: {stat: damage_spirit_percent, per_trophy: 0.5}}
+  TrophyAbomination:         {gold_per_trophy: 100, reward: {stat: resist_slash_percent, per_trophy: 0.5}}
+  TrophyKvastur:             {gold_per_trophy: 100, reward: {stat: max_blood_flat, per_trophy: 2.0}}
+  TrophyWrithan:             {gold_per_trophy: 100, reward: {stat: parry_bonus_percent, per_trophy: 1.0}}
+
+  # Mountains, caves and Ocean
+  TrophyWolf:                {gold_per_trophy: 125, reward: {stat: run_speed_percent, per_trophy: 0.3}}
+  TrophyFenring:             {gold_per_trophy: 125, reward: {stat: jump_height_percent, per_trophy: 0.6}}
+  TrophyHatchling:           {gold_per_trophy: 125, reward: {stat: damage_frost_percent, per_trophy: 0.5}}
+  TrophySGolem:              {gold_per_trophy: 125, reward: {stat: resist_blunt_percent, per_trophy: 0.5}}
+  TrophyCultist:             {gold_per_trophy: 125, reward: {stat: damage_fire_percent, per_trophy: 0.5}}
+  TrophyUlv:                 {gold_per_trophy: 125, reward: {stat: damage_slash_percent, per_trophy: 0.5}}
+  TrophySerpent:             {gold_per_trophy: 125, reward: {stat: swim_speed_percent, per_trophy: 1.0}}
+
+  # Plains
+  TrophyGoblin:              {gold_per_trophy: 150, reward: {stat: damage_pierce_percent, per_trophy: 0.5}}
+  TrophyGoblinBrute:         {gold_per_trophy: 150, reward: {stat: parry_bonus_percent, per_trophy: 1.0}}
+  TrophyGoblinShaman:        {gold_per_trophy: 150, reward: {stat: damage_fire_percent, per_trophy: 0.5}}
+  TrophyDeathsquito:         {gold_per_trophy: 150, reward: {stat: damage_pierce_percent, per_trophy: 0.5}}
+  TrophyLox:                 {gold_per_trophy: 150, reward: {stat: max_stamina_flat, per_trophy: 2.0}}
+  TrophyGrowth:              {gold_per_trophy: 150, reward: {stat: damage_poison_percent, per_trophy: 0.5}}
+  TrophyBjornUndead:         {gold_per_trophy: 150, reward: {stat: resist_spirit_percent, per_trophy: 0.5}}
+
+  # Mistlands
+  TrophyHare:                {gold_per_trophy: 175, reward: {stat: jump_height_percent, per_trophy: 0.75}}
+  TrophySeeker:              {gold_per_trophy: 175, reward: {stat: resist_pierce_percent, per_trophy: 0.5}}
+  TrophySeekerBrute:         {gold_per_trophy: 175, reward: {stat: max_health_flat, per_trophy: 3.0}}
+  TrophyTick:                {gold_per_trophy: 175, reward: {stat: drain_damage_percent, per_trophy: 1.0}}
+  TrophyGjall:               {gold_per_trophy: 175, reward: {stat: resist_fire_percent, per_trophy: 0.75}}
+  TrophyDvergr:              {gold_per_trophy: 175, reward: {stat: eitr_regen_flat, per_trophy: 0.03}}
+
+  # Ashlands
+  TrophyAsksvin:             {gold_per_trophy: 225, reward: {stat: run_speed_percent, per_trophy: 0.5}}
+  TrophyVolture:             {gold_per_trophy: 225, reward: {stat: jump_height_percent, per_trophy: 1.0}}
+  TrophyBonemawSerpent:      {gold_per_trophy: 225, reward: {stat: swim_speed_percent, per_trophy: 1.5}}
+  TrophyCharredMelee:        {gold_per_trophy: 225, reward: {stat: resist_slash_percent, per_trophy: 0.75}}
+  TrophyCharredArcher:       {gold_per_trophy: 225, reward: {stat: max_stamina_flat, per_trophy: 2.0}}
+  TrophyCharredMage:         {gold_per_trophy: 225, reward: {stat: max_eitr_flat, per_trophy: 2.0}}
+  TrophyMorgen:              {gold_per_trophy: 225, reward: {stat: damage_blunt_percent, per_trophy: 0.75}}
+  TrophyFallenValkyrie:      {gold_per_trophy: 225, reward: {stat: parry_bonus_percent, per_trophy: 1.5}}
+  TrophyBlob_Lava:           {gold_per_trophy: 225, reward: {stat: damage_fire_percent, per_trophy: 0.75}}
+
+  # Deep North and associated special encounters; resolve actual availability at startup
+  TrophyBarka:               {gold_per_trophy: 250, reward: {stat: max_health_flat, per_trophy: 3.0}}
+  TrophyElaking:             {gold_per_trophy: 250, reward: {stat: resist_frost_percent, per_trophy: 0.75}}
+  TrophyJotunWarrior:        {gold_per_trophy: 250, reward: {stat: unarmed_damage_percent, per_trophy: 1.25}}
+  TrophyJotunWitch:          {gold_per_trophy: 250, reward: {stat: damage_lightning_percent, per_trophy: 0.75}}
+  TrophyMoose:               {gold_per_trophy: 250, reward: {stat: max_stamina_flat, per_trophy: 3.0}}
+  TrophySeal:                {gold_per_trophy: 250, reward: {stat: swim_speed_percent, per_trophy: 1.5}}
+  TrophyDeerWhite:           {gold_per_trophy: 250, reward: {stat: resist_frost_percent, per_trophy: 0.75}}
+  TrophyBlob_Frost:          {gold_per_trophy: 250, reward: {stat: damage_frost_percent, per_trophy: 0.75}}
+  TrophyBlob_Morkhalla:      {gold_per_trophy: 250, reward: {stat: resist_lightning_percent, per_trophy: 0.75}}
+  TrophyMole:                {gold_per_trophy: 250, reward: {stat: max_health_flat, per_trophy: 3.0}}

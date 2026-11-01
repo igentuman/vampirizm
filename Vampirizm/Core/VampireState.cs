@@ -4,6 +4,7 @@ namespace Vampirizm.Core
     {
         public bool IsVampire { get; private set; }
         public float Blood { get; private set; }
+        public SacrificeProgression Sacrifices { get; internal set; } = new SacrificeProgression();
 
         public VampireState(bool isVampire = false, float blood = 0f)
         {
@@ -36,7 +37,6 @@ namespace Vampirizm.Core
             return accepted;
         }
 
-        // Passive loss never goes below zero and never fails.
         public float Drain(float amount)
         {
             if (!IsVampire || !BloodRules.IsFinite(amount) || amount <= 0f) return 0f;
@@ -45,7 +45,6 @@ namespace Vampirizm.Core
             return drained;
         }
 
-        // Death keeps only a fraction of stored blood; returns the amount lost.
         public float LoseOnDeath(float keptFraction)
         {
             if (!IsVampire) return 0f;

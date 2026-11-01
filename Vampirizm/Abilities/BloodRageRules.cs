@@ -1,6 +1,5 @@
 namespace Vampirizm.Abilities
 {
-    // A separate clock keeps the post-exit cooldown independent of the status countdown.
     public sealed class BloodRageRules
     {
         public const float Duration = 90f, Cooldown = 60f, Cost = 25f, SkillBonus = 20f;

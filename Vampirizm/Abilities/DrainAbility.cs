@@ -7,11 +7,6 @@ using Vampirizm.Skills;
 
 namespace Vampirizm.Abilities
 {
-    // Vampire-side bite: one press of the secondary attack with empty hands plays the whole drinking action,
-    // which always lasts the session length. The first tick only claims the victim; damage, blood and experience
-    // arrive through confirmed ticks at the end of each interval, the last one at the session end.
-    // When draining stops early (full bar, expired, lost) the action still plays out.
-    // Only real interruptions (stagger, big hit, escape, death, teleport) end it before time.
     internal sealed class DrainAbility
     {
         private const float RangeTolerance = 0.75f;
@@ -26,6 +21,7 @@ namespace Vampirizm.Abilities
         private readonly ZNetView _view;
         private readonly VampireController _controller;
         private readonly DrainTracker _tracker = new DrainTracker();
+        private readonly DrainApproach _approach;
         private Character _target;
         private bool _active;
         private bool _emote;
@@ -42,15 +38,14 @@ namespace Vampirizm.Abilities
             _player = player;
             _view = player.GetComponent<ZNetView>();
             _controller = controller;
+            _approach = new DrainApproach(player);
         }
 
-        internal bool Active => _active;
+        internal bool Active => _active || _approach.Active;
 
-        // From Player.SetControls: a press starts a bite that runs to the end of the session.
-        // Releasing the button must not end it, or the drinking emote is stopped before it plays.
         internal void Input(bool pressed)
         {
-            if (pressed && !_active) TryStart();
+            if (pressed && !Active) TryStart();
         }
 
         private void TryStart()
@@ -61,7 +56,8 @@ namespace Vampirizm.Abilities
                 _player.Message(MessageHud.MessageType.TopLeft, "$vampirizm_bite_cooldown");
                 return;
             }
-            if (!_controller.CanChange || _player.InAttack() || _player.IsStaggering() || _player.IsTeleporting()) return;
+            if (!_controller.CanChange || _controller.Dash.Active || _player.InAttack() || _player.InDodge() ||
+                _player.IsKnockedBack() || _player.IsAttached() || _player.IsStaggering() || _player.IsTeleporting()) return;
             Character target = FindTarget(settings.BiteRange.Value);
             if (target == null)
             {
@@ -70,6 +66,7 @@ namespace Vampirizm.Abilities
             }
             if (target is Player human)
             {
+                _approach.Begin(target);
                 DrainNetwork.RequestBite(human, _player.GetZDOID(), _player.GetPlayerName());
                 PlayAnimation();
                 _cooldownUntil = Time.time + settings.BiteCooldown.Value;
@@ -86,6 +83,7 @@ namespace Vampirizm.Abilities
                 return;
             }
             _target = target;
+            _approach.Begin(target);
             _active = true;
             _draining = true;
             _emoteSpeed = 0f;
@@ -94,7 +92,6 @@ namespace Vampirizm.Abilities
             _nextTick = Time.time;
             _lastHealth = _player.GetHealth();
             VampireNetwork.SetDrinkTarget(_view, target.GetZDOID());
-            // A bat has no visible body to emote with, and emoting would end the bat form.
             string emote = settings.BiteEmote.Value.Trim().ToLowerInvariant();
             _emote = emote.Length > 0 && !_controller.BatForm.Active && _player.StartEmote(emote, IsOneShot(emote));
             if (!_emote) PlayAnimation();
@@ -102,6 +99,8 @@ namespace Vampirizm.Abilities
 
         internal void Update()
         {
+            if (!_controller.IsActiveVampire || !_controller.CanChange) _approach.End();
+            _approach.Update();
             if (!_active) return;
             string reason = InterruptReason();
             if (reason != null)
@@ -118,7 +117,6 @@ namespace Vampirizm.Abilities
                 return;
             }
             float interval = settings.BiteInterval.Value;
-            // The final tick is due at the session end, so the session waits for its confirmation.
             if (_tracker.Awaiting)
             {
                 if (Time.time - _sentAt > DrainNetwork.Timeout(interval)) StopDraining("$vampirizm_bite_lost");
@@ -126,12 +124,11 @@ namespace Vampirizm.Abilities
             }
             if (Time.time < _nextTick) return;
             _sentAt = Time.time;
-            DrainNetwork.RequestDrain(_target, _player.GetZDOID(), _tracker.Session, _tracker.Next());
+            DrainNetwork.RequestDrain(_target, _player, _tracker.Session, _tracker.Next());
         }
 
         internal void OnResult(int session, int tick, DrainStatus status, float blood, bool xpAllowed, bool died)
         {
-            // Duplicate, stale and foreign confirmations are ignored.
             if (!_active || !_tracker.Confirm(session, tick)) return;
             if (status == DrainStatus.Expired || status == DrainStatus.Stale)
             {
@@ -156,15 +153,12 @@ namespace Vampirizm.Abilities
             else _nextTick = _started + DrainRules.TickOffset(tick + 1, duration, interval);
         }
 
-        // No more ticks are requested; the animation, hold and effects continue until the session length.
         private void StopDraining(string message)
         {
             _draining = false;
             if (!string.IsNullOrEmpty(message)) _player.Message(MessageHud.MessageType.Center, message);
         }
 
-        // Animator speed replicates through ZSyncAnimation; vanilla resets it to 1 once the emote is over.
-        // With the automatic speed, the emote clip is stretched once its state starts so it ends with the session.
         private void UpdateEmoteSpeed()
         {
             if (!_emote || !_player.InEmote()) return;
@@ -185,9 +179,9 @@ namespace Vampirizm.Abilities
             _player.GetZAnim().SetSpeed(_emoteSpeed);
         }
 
-        // Idempotent: safe from death, teleport, cure and component destruction. Empty message ends silently.
         internal void End(string message = null)
         {
+            _approach.End();
             if (!_active) return;
             _active = false;
             DrainNetwork.RequestRelease(_target, _tracker.Session);
@@ -214,27 +208,30 @@ namespace Vampirizm.Abilities
             if (significantHit) return "$vampirizm_bite_interrupted";
             if (_target == null || _target.IsDead() || !_target.GetComponent<ZNetView>().IsValid()) return "";
             float range = settings.BiteRange.Value + RangeTolerance;
-            if ((_target.transform.position - _player.transform.position).sqrMagnitude > range * range ||
+            if (DrainTargeting.DistanceSquared(_player, _target) > range * range ||
                 !InSight(_target)) return "$vampirizm_bite_escaped";
             return null;
         }
 
         private Character FindTarget(float range)
         {
-            Character hovered = _player.GetHoverCreature();
-            if (IsCandidate(hovered, range)) return hovered;
             Character best = null;
             float bestDistance = float.MaxValue;
-            Vector3 forward = _player.transform.forward;
+            Vector3 forward = _player.GetLookDir();
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 0.001f) forward = _player.transform.forward;
+            forward.Normalize();
             foreach (Character character in Character.GetAllCharacters())
             {
                 if (!IsCandidate(character, range)) continue;
                 Vector3 offset = character.transform.position - _player.transform.position;
+                float distance = DrainTargeting.DistanceSquared(_player, character);
                 offset.y = 0f;
-                if (offset.sqrMagnitude > 0.01f && Vector3.Dot(forward, offset.normalized) < 0.5f) continue;
-                if (offset.sqrMagnitude < bestDistance)
+                float dot = offset.sqrMagnitude > 0.0001f ? Vector3.Dot(forward, offset.normalized) : 1f;
+                if (!DrainRules.IsInScan(distance, dot, range)) continue;
+                if (distance < bestDistance)
                 {
-                    bestDistance = offset.sqrMagnitude;
+                    bestDistance = distance;
                     best = character;
                 }
             }
@@ -244,14 +241,16 @@ namespace Vampirizm.Abilities
         private bool IsCandidate(Character character, float range)
         {
             if (character == null || character == _player || character.IsDead()) return false;
+            if (!(character is Player) && !DonorRegistry.CanFeed(character)) return false;
             var view = character.GetComponent<ZNetView>();
             if (view == null || !view.IsValid()) return false;
-            return (character.transform.position - _player.transform.position).sqrMagnitude <= range * range && InSight(character);
+            return DrainTargeting.DistanceSquared(_player, character) <= range * range && InSight(character);
         }
 
         private bool InSight(Character character) => !Physics.Linecast(_player.GetEyePoint(), character.GetCenterPoint(), SightMask);
 
-        // Faces the victim's center, which a lifted victim keeps on the vampire's forward line.
+        internal void FixedStep(float dt, Vector3 walkingVelocity) => _approach.FixedStep(dt, walkingVelocity);
+
         private void FaceTarget()
         {
             Vector3 direction = _target.GetCenterPoint() - _player.transform.position;
@@ -263,7 +262,6 @@ namespace Vampirizm.Abilities
 
         private void PlayAnimation() => _player.GetZAnim().SetTrigger("interact");
 
-        // Vanilla loops only emotes marked as such (sit); the rest exist in the animator as one-shot triggers.
         private static bool IsOneShot(string emote)
             => !System.Enum.TryParse(emote, true, out Emotes parsed) || (parsed.GetAttributeOfType<Emote>()?.OneShot ?? true);
 

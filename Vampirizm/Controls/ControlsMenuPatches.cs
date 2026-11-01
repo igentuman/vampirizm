@@ -8,8 +8,6 @@ using Valheim.SettingsGui;
 
 namespace Vampirizm.Controls
 {
-    // Adds the vampire actions to Valheim's own Controls tab, so they use the native rebinding dialog.
-    // Other mods (for example JustVault) add rows the same way; every step works on the current row count.
     [HarmonyPatch]
     internal static class ControlsMenuPatches
     {
@@ -33,7 +31,6 @@ namespace Vampirizm.Controls
                 if (!keys.Exists(key => key.m_keyName == binding.Button.Name)) missing.Add(binding);
             if (missing.Count == 0) return;
 
-            // The grid fills columns top to bottom with ceil(count / columns) rows, in sibling order.
             int columns = Mathf.Max(1, Columns(__instance));
             int oldRows = Mathf.Clamp(Rows(__instance), 1, keys.Count);
             int newRows = Mathf.CeilToInt((float)(keys.Count + missing.Count) / columns);
@@ -57,7 +54,6 @@ namespace Vampirizm.Controls
         [HarmonyPostfix, HarmonyPatch(typeof(KeyboardMouseSettings), nameof(KeyboardMouseSettings.Initialize))]
         private static void AfterInitialize(KeyboardMouseSettings __instance)
         {
-            // The tab is initialized while inactive, where Unity cannot run its coroutines; the plugin can.
             if (Plugin.Instance != null) Plugin.Instance.StartCoroutine(ScrollAfterLayout(__instance));
         }
 
@@ -72,8 +68,6 @@ namespace Vampirizm.Controls
             clone.name = "VampirizmControl_" + binding.Action;
             var rect = (RectTransform)clone.transform;
             rect.anchoredPosition = templateRect.anchoredPosition + step * offset;
-            // Layout follows sibling order, not m_keys order. Rows inserted into the first
-            // column go beside that column's template; overflow rows extend the final column.
             if (appendAtEnd) rect.SetAsLastSibling();
             else rect.SetSiblingIndex(templateRect.GetSiblingIndex() + offset);
 
@@ -99,7 +93,6 @@ namespace Vampirizm.Controls
             yield return null;
             Canvas.ForceUpdateCanvases();
             MakeScrollable(settings);
-            // ScrollRect recomputes its bounds in the post-layout pass; apply once more after it.
             yield return new WaitForEndOfFrame();
             if (settings != null) MakeScrollable(settings);
         }

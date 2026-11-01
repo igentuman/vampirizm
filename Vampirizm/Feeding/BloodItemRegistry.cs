@@ -4,7 +4,6 @@ using Vampirizm.Items;
 
 namespace Vampirizm.Feeding
 {
-    // Runtime view of the server-synchronized blood item list.
     internal static class BloodItemRegistry
     {
         private static ConfigEntry<string> _source;
@@ -33,7 +32,7 @@ namespace Vampirizm.Feeding
         {
             blood = 0f;
             string id = PrefabId(item);
-            // Built-in food works with existing server configs and always restores its advertised amount.
+            if (id == BloodyWine.PrefabName) return false;
             if (id == BloodyStew.PrefabName)
             {
                 blood = BloodyStew.Blood;
@@ -49,13 +48,13 @@ namespace Vampirizm.Feeding
 
         internal static bool IsBloodItem(ItemDrop.ItemData item) => TryGetBlood(item, out _);
 
-        internal static bool IsBloodId(string id) => id != null && (id == BloodyStew.PrefabName || VampireFoods.IsFoodId(id) || _table.ContainsKey(id));
+        internal static bool IsBloodId(string id) => id != null && id != BloodyWine.PrefabName &&
+            (id == BloodyStew.PrefabName || VampireFoods.IsFoodId(id) || _table.ContainsKey(id));
 
-        // Every vanilla food, and meads unless allowed: a mead applies a status effect and feeds nothing.
-        // Consumable ammo such as fishing bait has neither and stays usable.
         internal static bool IsForbiddenConsumable(ItemDrop.ItemData item)
         {
             if (item == null || item.m_shared.m_itemType != ItemDrop.ItemData.ItemType.Consumable) return false;
+            if (BloodyWine.IsWine(item)) return false;
             if (IsBloodItem(item)) return false;
             ItemDrop.ItemData.SharedData shared = item.m_shared;
             if (shared.m_food > 0f || shared.m_foodStamina > 0f || shared.m_foodEitr > 0f) return true;

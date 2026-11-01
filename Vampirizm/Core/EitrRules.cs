@@ -2,10 +2,8 @@ using System;
 
 namespace Vampirizm.Core
 {
-    // Passive eitr granted by the Vampirism skill, added on top of eitr from food.
     public static class EitrRules
     {
-        // Whole skill levels gained since the unlock level, or -1 while still locked.
         public static int LevelsAboveUnlock(float level, float unlockLevel)
         {
             if (!BloodRules.IsFinite(level) || !BloodRules.IsFinite(unlockLevel)) return -1;
@@ -29,8 +27,6 @@ namespace Vampirizm.Core
             return Clamp(baseRegen, 100f) + (float)Math.Floor(levels / step) * Clamp(bonus, 100f);
         }
 
-        // Vanilla regen per second is base × (2 − eitr/max). Dividing by that factor keeps the configured rate flat;
-        // equipment and status effect multipliers are applied by vanilla afterwards.
         public static float VanillaRegenBase(float regen, float eitr, float maxEitr)
         {
             if (!BloodRules.IsFinite(regen) || regen <= 0f || !BloodRules.IsFinite(maxEitr) || maxEitr <= 0f) return 0f;

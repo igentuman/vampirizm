@@ -4,7 +4,6 @@ using Vampirizm.Core;
 
 namespace Vampirizm.Feeding
 {
-    // Runtime view of the server-synchronized donor lists. Exact prefab IDs only.
     internal static class DonorRegistry
     {
         private static ConfigEntry<string> _allowedSource;

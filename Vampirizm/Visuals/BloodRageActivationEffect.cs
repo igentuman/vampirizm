@@ -4,7 +4,6 @@ using Object = UnityEngine.Object;
 
 namespace Vampirizm.Visuals
 {
-    // Every observer plays a local burst when the replicated mode becomes visible.
     internal static class BloodRageActivationEffect
     {
         private static Material _smokeMaterial;
@@ -25,12 +24,13 @@ namespace Vampirizm.Visuals
             if (blood == null) return;
             var root = new GameObject("BloodRageActivation");
             root.transform.position = playerTransform.position;
-            // World-space bursts linger at the transformation point as the player moves away.
-            CreateBurst(root.transform, "CrimsonSparks", blood, 64, 0.75f, 0.035f, 0.10f, 1.5f, 3.6f,
-                new Color(1f, 0.025f, 0.055f, 1f), -0.25f, false);
             Material smoke = SmokeMaterial(blood);
+            CreateBurst(root.transform, "CrimsonSparks", smoke, 88, 0.8f, 0.035f, 0.11f, 2.4f, 5.2f,
+                new Color(1f, 0.025f, 0.055f, 1f), -0.25f, false);
             CreateBurst(root.transform, "RisingBloodSmoke", smoke, 28, 1.6f, 0.35f, 0.7f, 0.2f, 0.65f,
                 new Color(0.13f, 0.025f, 0.035f, 0.6f), -0.12f, true);
+            BloodRagePowerPulse.Play(playerTransform.position + Vector3.up * 0.12f, 3.4f, 1f,
+                BloodRagePresentationRules.ReleaseAt, 1.2f);
             Object.Destroy(root, 3f);
         }
 
@@ -56,7 +56,7 @@ namespace Vampirizm.Visuals
             main.maxParticles = count;
             var emission = particles.emission;
             emission.rateOverTime = 0f;
-            emission.SetBursts(new[] { new ParticleSystem.Burst(smoke ? 0.08f : 0.22f, count) });
+            emission.SetBursts(new[] { new ParticleSystem.Burst(smoke ? 0.08f : BloodRagePresentationRules.ReleaseAt, count) });
             var shape = particles.shape;
             shape.shapeType = ParticleSystemShapeType.Sphere;
             shape.radius = smoke ? 0.65f : 0.4f;
@@ -76,14 +76,18 @@ namespace Vampirizm.Visuals
             renderer.velocityScale = 0.08f;
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             renderer.receiveShadows = false;
+            renderer.minParticleSize = 0f;
+            renderer.maxParticleSize = smoke ? 0.08f : 0.025f;
+            renderer.cameraVelocityScale = 0f;
             particles.Play();
         }
 
-        private static Material SmokeMaterial(Material source)
+        internal static Material SmokeMaterial(Material source)
         {
             if (_smokeMaterial != null) return _smokeMaterial;
-            // Reuse a shader shipped by the game; a soft radial texture makes clouds instead of blood flecks.
-            var texture = new Texture2D(32, 32, TextureFormat.RGBA32, false) { name = "BloodRageSmoke", wrapMode = TextureWrapMode.Clamp };
+            if (source == null) return null;
+            var texture = new Texture2D(32, 32, TextureFormat.RGBA32, false)
+                { name = "BloodRageSmoke", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
             var pixels = new Color[32 * 32];
             for (int y = 0; y < 32; y++)
             for (int x = 0; x < 32; x++)
@@ -95,6 +99,9 @@ namespace Vampirizm.Visuals
             texture.SetPixels(pixels);
             texture.Apply(false, true);
             _smokeMaterial = new Material(source) { name = "BloodRageSmoke", mainTexture = texture };
+            _smokeMaterial.mainTextureScale = Vector2.one;
+            _smokeMaterial.mainTextureOffset = Vector2.zero;
+            BloodRageEffectMaterial.Configure(_smokeMaterial);
             return _smokeMaterial;
         }
     }

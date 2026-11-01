@@ -3,14 +3,12 @@ using System.Collections.Generic;
 
 namespace Vampirizm.Core
 {
-    // Pure parser for comma-separated exact prefab IDs.
     public static class PrefabIdList
     {
         private static readonly char[] Separators = { ',', ';', '\n', '\r' };
 
         public static HashSet<string> Parse(string raw) => Parse(raw, new List<string>());
 
-        // Rejected entries and duplicates are appended to errors.
         public static HashSet<string> Parse(string raw, List<string> errors)
         {
             var ids = new HashSet<string>(StringComparer.Ordinal);

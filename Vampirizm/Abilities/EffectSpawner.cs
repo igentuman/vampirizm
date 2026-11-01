@@ -4,7 +4,6 @@ using UnityEngine;
 
 namespace Vampirizm.Abilities
 {
-    // Spawns vanilla effect prefabs by name for cosmetic ability feedback.
     internal static class EffectSpawner
     {
         private const float EffectLifetime = 10f;
@@ -12,8 +11,6 @@ namespace Vampirizm.Abilities
         private static readonly Dictionary<string, GameObject> LocalCopies = new Dictionary<string, GameObject>();
         private static GameObject _templateRoot;
 
-        // Most vanilla effects carry a non-persistent ZNetView and replicate themselves, as with EffectList.Create:
-        // only the acting player's own client spawns those. Plain local effects are spawned by every client.
         internal static void Spawn(string name, Vector3 point, Quaternion rotation, float scale, bool local)
         {
             GameObject prefab = Find(name);
@@ -23,8 +20,6 @@ namespace Vampirizm.Abilities
             Instantiate(prefab, point, rotation, scale, networked);
         }
 
-        // Spawns a client-side copy of the prefab on every client, without its ZNetView. Particle layers whose
-        // material name contains the excluded keyword are removed: vanilla blood hits carry a green slime splash.
         internal static void SpawnLocalCopy(string name, string excludedMaterial, Vector3 point, Quaternion rotation, float scale)
         {
             GameObject template = LocalCopy(name, excludedMaterial);
@@ -35,7 +30,6 @@ namespace Vampirizm.Abilities
         {
             GameObject template = LocalCopy(name, null);
             if (template == null) return;
-            // Configure under the inactive template root before Awake/Start can play anything.
             GameObject effect = Object.Instantiate(template, _templateRoot.transform);
             foreach (ZSFX sound in effect.GetComponentsInChildren<ZSFX>(true))
             {
@@ -54,7 +48,6 @@ namespace Vampirizm.Abilities
             if (scale != 1f)
             {
                 effect.transform.localScale *= scale;
-                // Child systems only follow the root scale in hierarchy mode.
                 foreach (ParticleSystem particles in effect.GetComponentsInChildren<ParticleSystem>())
                 {
                     ParticleSystem.MainModule main = particles.main;
@@ -65,9 +58,6 @@ namespace Vampirizm.Abilities
             else Object.Destroy(effect, EffectLifetime);
         }
 
-        // Networked effects must end through TimedDestruction, which also removes the ZDO. Some vanilla effects
-        // (status effect start effects such as fx_GP_Activation) have none or an untriggered one, because their
-        // owner destroys them by hand; without this they would stay in the world forever.
         private static void EnsureTimedDestruction(GameObject effect)
         {
             TimedDestruction timed = effect.GetComponent<TimedDestruction>();
@@ -76,14 +66,12 @@ namespace Vampirizm.Abilities
             timed.Trigger(EffectLifetime);
         }
 
-        // Comma-separated prefab list: every entry is spawned.
         internal static void SpawnAll(string names, Vector3 point, bool local)
         {
             if (string.IsNullOrEmpty(names)) return;
             foreach (string name in names.Split(',')) Spawn(name, point, Quaternion.identity, 1f, local);
         }
 
-        // Comma-separated prefab list: one random entry is spawned.
         internal static void SpawnRandom(string names, Vector3 point, bool local)
         {
             if (string.IsNullOrEmpty(names)) return;
@@ -105,7 +93,6 @@ namespace Vampirizm.Abilities
             {
                 if (_templateRoot == null)
                 {
-                    // Children of an inactive root never wake up, so the copied ZNetView never registers a ZDO.
                     _templateRoot = new GameObject("Vampirizm effect templates");
                     _templateRoot.SetActive(false);
                     Object.DontDestroyOnLoad(_templateRoot);
@@ -135,7 +122,6 @@ namespace Vampirizm.Abilities
             return false;
         }
 
-        // Missing prefabs are remembered as null, so a bad config warns once.
         private static GameObject Find(string name)
         {
             name = name?.Trim();

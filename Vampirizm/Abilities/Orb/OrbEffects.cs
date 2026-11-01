@@ -2,13 +2,10 @@ using UnityEngine;
 
 namespace Vampirizm.Abilities.Orb
 {
-    // Soft red fog for the orb and its bats, using the transformation smoke material.
     internal static class OrbEffects
     {
-        // Cast fog at the orb when the bats burst out.
         internal static void Flash(Vector3 position) => Burst(position, 18, 0.18f, 0.35f, 0.9f, 1.2f);
 
-        // A bat appearing, returning or leaving.
         internal static void Poof(Vector3 position)
         {
             Burst(position, 8, 0.15f, 0.15f, 0.45f, 0.9f);

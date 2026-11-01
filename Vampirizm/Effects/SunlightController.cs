@@ -4,7 +4,6 @@ using Vampirizm.Configuration;
 
 namespace Vampirizm.Effects
 {
-    // Daytime outdoors hurts a vampire. Runs only on the local owner, so each tick is applied once.
     internal sealed class SunlightController
     {
         private static readonly AccessTools.FieldRef<Player, bool> UnderRoof =
@@ -14,7 +13,6 @@ namespace Vampirizm.Effects
 
         internal bool Exposed => _exposure.Exposed;
 
-        // Roofs and interiors (dungeons, crypts) protect; clouds, fog and tree shade do not.
         internal static bool IsSheltered(Player player) => player.InInterior() || UnderRoof(player);
 
         internal void Tick(Player player, float dt)
@@ -30,7 +28,6 @@ namespace Vampirizm.Effects
                 case SunEvent.Damage:
                     float damage = intensity * SunExposure.TickDamage(settings.SunDamage.Value, settings.SunDamageFraction.Value, player.GetMaxHealth());
                     if (damage <= 0f) break;
-                    // Generic damage: armor and resistances only reduce typed damage.
                     var hit = new HitData();
                     hit.m_damage.m_damage = damage;
                     hit.m_hitType = HitData.HitType.Burning;
@@ -50,7 +47,6 @@ namespace Vampirizm.Effects
                 && !SunExposure.IsTwilight(env.GetDayFraction(), settings.SunTwilight.Value, env.m_dayLengthSec);
         }
 
-        // Wet weather counts as rain; the thunderstorm is recognized by environment name.
         private static float Intensity(Player player, VampireConfig settings)
         {
             EnvSetup environment = EnvMan.instance != null ? EnvMan.instance.GetCurrentEnvironment() : null;

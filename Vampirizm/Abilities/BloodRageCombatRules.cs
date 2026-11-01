@@ -1,14 +1,14 @@
 using System;
 using System.Collections.Generic;
+using Vampirizm.Combat;
 
 namespace Vampirizm.Abilities
 {
-    // Shared by the attack clock, animation and owner-side hit validation. Phase 4 is secondary.
     public static class BloodRageCombatRules
     {
         public const int Secondary = 4;
         public const float SecondaryCooldown = 1f, SecondaryDuration = 0.65f, ComboTimeout = 0.65f;
-        public const float PrimaryDurationCap = 0.6f, HitStart = 0.2f, HitEnd = 0.55f;
+        public const float PrimaryAnimationSpeed = 1.125f, HitStart = 0.2f, HitEnd = 0.55f;
         public const float Reward = 5f, Reach = 2.8f, LungeDistance = 7f, LungeDuration = 0.3f;
         public const float ClawSweepRadius = 0.6f, CharacterContactRadius = 0.75f;
         public const float SecondaryStaminaExtra = 3f;
@@ -17,36 +17,36 @@ namespace Vampirizm.Abilities
         public const float HitStop = 0.15f;
         // Seconds on the secondary attack clock: raise, hop, airborne rake, recovery.
         public const float SecondaryHopAt = 0.12f, SecondaryDashAt = 0.18f, SecondaryHopSpeed = 3.5f;
-        // The claws snap down within the first part of the dash; the hit window still covers the whole dash
-        // because the extended claws keep sweeping forward with the body.
         public const float SecondaryRakeDuration = 0.14f;
         public const float SecondarySwingEnd = (SecondaryDashAt + LungeDuration) / SecondaryDuration;
         public const float SecondaryRakeEnd = (SecondaryDashAt + SecondaryRakeDuration) / SecondaryDuration;
-        public static float HitWindowStart(int phase) => phase == Secondary ? SecondaryDashAt / SecondaryDuration : HitStart;
-        public static float HitWindowEnd(int phase) => phase == Secondary ? SecondarySwingEnd : HitEnd;
-        public static float Duration(int phase, float fistDuration)
-            // Phase 2 is the third primary: halve its duration to bring the fourth attack forward.
-            => phase == Secondary ? SecondaryDuration : Math.Min(PrimaryDurationCap, fistDuration / 1.25f) * (phase == 2 ? 0.5f : 1f);
-        public static float Damage(float equivalentFist, bool secondary) => (Math.Max(0f, equivalentFist) + 15f) * (secondary ? 3f : 1f);
+        public static string PrimaryClipName(int phase)
+            => phase == Secondary ? string.Empty : phase == 1 ? "Knife Attack Combo (2)" :
+               phase == 3 ? "Knife Attack Combo (3)" : "Knife Attack Combo (1)";
+        public static float PrimaryClipDuration(int phase) => phase == 3 ? 0.5f : 0.4f;
+        public static float HitWindowStart(int phase) => phase == Secondary ? SecondaryDashAt / SecondaryDuration :
+            phase == 1 ? 0.118271f : phase == 3 ? 0.272278f : 0.141925f;
+        public static float HitWindowEnd(int phase) => phase == Secondary ? SecondarySwingEnd :
+            phase == 1 ? 0.762643f : phase == 3 ? 0.517894f : 0.831975f;
+        public static float Duration(int phase, float sourceDuration)
+            => phase == Secondary ? SecondaryDuration : sourceDuration / PrimaryAnimationSpeed;
+        public static float Damage(float equivalentFist, bool secondary, float vampirismLevel = 1f, float bloodMagicLevel = 1f)
+            => (Math.Max(0f, equivalentFist) + 15f) * (secondary ? 3f : 1f) *
+               VampireDamageRules.BloodRageMultiplier(vampirismLevel, bloodMagicLevel);
         public static float ReleaseVerticalVelocity(float initial, float elapsed, float gravity, float current)
             => Math.Min(current, initial + gravity * Math.Max(0f, elapsed));
         public static int NextPhase(int previous, float elapsed) => previous < 0 || previous >= 3 || elapsed > ComboTimeout ? 0 : previous + 1;
         public static bool InHitWindow(float previous, float current, float duration, int phase = 0)
             => previous < duration * HitWindowEnd(phase) && current >= duration * HitWindowStart(phase);
 
-        // Camera pitch must not reject a close animal already touched by the melee volume.
         public static bool InForwardArc(float forward, float sideways)
             => forward >= 0f && Math.Abs(sideways) <= forward * 5.671282f + 0.1f; // 80 degrees, with contact tolerance.
 
-        // A horizontal 18-degree cone expanded by the mob's collider radius. Height only limits
-        // range: jumping over a deer or pitching the camera must not make it disappear from aim assist.
         public static bool InDashCone(float forward, float sideways, float height, float radius)
             => forward > 0f && forward * forward + sideways * sideways + height * height <= TargetRange * TargetRange &&
                Math.Abs(sideways) <= forward * 0.3249197f + Math.Max(0f, radius);
     }
 
-    // Pauses a Time.time based clock the way vanilla's CharacterAnimEvent freezes the animator:
-    // a repeated hit restarts the pause, and the clock resumes exactly where it stopped.
     public sealed class BloodRageHitStop
     {
         private double _until = double.NegativeInfinity, _last = double.NaN;
@@ -56,7 +56,6 @@ namespace Vampirizm.Abilities
             if (duration > 0f && !float.IsNaN(duration)) _until = now + Math.Min(duration, 1f);
         }
         public void Clear() { _until = double.NegativeInfinity; _last = double.NaN; }
-        // Seconds the clock must skip since the previous call; call once per frame before reading elapsed time.
         public float Advance(double now)
         {
             double frozen = double.IsNaN(_last) ? 0d : Math.Max(0d, Math.Min(now, _until) - _last);
@@ -65,8 +64,6 @@ namespace Vampirizm.Abilities
         }
     }
 
-    // An acknowledgment must match a live attack and a target owner recorded before sending.
-    // Session reset drops all old replies; separate flags allow non-donors to grant ordinary Unarmed XP.
     public sealed class BloodRageRewards
     {
         private sealed class Swing
@@ -109,7 +106,6 @@ namespace Vampirizm.Abilities
         }
     }
 
-    // Per-instance, bounded ledgers. No static references to characters/worlds survive disconnects.
     internal sealed class BloodRageAttackLedger
     {
         private sealed class Ticket
@@ -155,7 +151,9 @@ namespace Vampirizm.Abilities
         }
         internal bool CanHit(int session, int sequence, int phase, double now)
             => session != 0 && session == _session && now <= _expires && _attacks.TryGetValue(sequence, out var ticket) &&
-               ticket.Phase == phase && now >= ticket.Start + ticket.Duration * 0.25d - 0.1d && now <= ticket.Start + ticket.Duration + 3d;
+               ticket.Phase == phase && now >= ticket.Start + ticket.Duration * BloodRageCombatRules.HitWindowStart(phase) -
+                   Math.Min(0.1d, ticket.Duration * BloodRageCombatRules.HitWindowStart(phase) * 0.5d) &&
+               now <= ticket.Start + ticket.Duration + 3d;
         internal bool AcceptVictim(string attacker, int session, int sequence, double now)
         {
             var expired = new List<string>();

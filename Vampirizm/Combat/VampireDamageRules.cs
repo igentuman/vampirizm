@@ -4,9 +4,7 @@ namespace Vampirizm.Combat
 {
     public enum SpiritRule
     {
-        // Any spirit damage multiplies the whole hit.
         WholeHit,
-        // Without silver only the spirit component is multiplied.
         SpiritOnly
     }
 
@@ -24,7 +22,6 @@ namespace Vampirizm.Combat
         public bool IsIdentity => Whole == 1f && Spirit == 1f;
     }
 
-    // Pure rules: silver or spirit weakness is applied exactly once per hit, never stacked.
     public static class VampireDamageRules
     {
         public static DamageScale Scale(bool silver, bool hasSpirit, SpiritRule rule, float multiplier)
@@ -35,11 +32,21 @@ namespace Vampirizm.Combat
             return new DamageScale(1f, 1f);
         }
 
-        // Bare-handed damage grows linearly from 1× at skill 0 to the configured multiplier at skill 100.
         public static float UnarmedMultiplier(float level, float maxMultiplier)
         {
             float max = BloodRules.IsFinite(maxMultiplier) ? System.Math.Max(1f, System.Math.Min(maxMultiplier, 100f)) : 1f;
             return 1f + (max - 1f) * BloodRules.Clamp(level, 100f) / 100f;
         }
+
+        private static float AbilityMultiplier(float level, float maximum)
+            => 1f + (maximum - 1f) * System.Math.Max(0f, BloodRules.Clamp(level, 100f) - 1f) / 99f;
+
+        public static float OrbMultiplier(float bloodMagicLevel) => AbilityMultiplier(bloodMagicLevel, 5f);
+
+        public static float BloodRageMultiplier(float vampirismLevel, float bloodMagicLevel)
+            => AbilityMultiplier(vampirismLevel, 3f) * AbilityMultiplier(bloodMagicLevel, 3f);
+
+        public static float DrainMultiplier(float vampirismLevel, float bloodMagicLevel)
+            => AbilityMultiplier(vampirismLevel, 5f) * AbilityMultiplier(bloodMagicLevel, 2f);
     }
 }

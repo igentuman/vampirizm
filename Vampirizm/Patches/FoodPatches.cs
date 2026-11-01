@@ -8,7 +8,6 @@ using Vampirizm.Items;
 
 namespace Vampirizm.Patches
 {
-    // Blood feeding is local to the vampire; custom vampire food is also refused for ordinary characters.
     [HarmonyPatch]
     internal static class FoodPatches
     {
@@ -28,7 +27,6 @@ namespace Vampirizm.Patches
             return true;
         }
 
-        // Inventory, hotbar and gamepad use all arrive here: the rune for anyone, blood items and slime for vampires.
         [HarmonyPrefix, HarmonyPatch(typeof(Humanoid), nameof(Humanoid.UseItem))]
         private static bool BeforeUseItem(Humanoid __instance, Inventory inventory, ItemDrop.ItemData item, bool fromInventoryGui)
         {
@@ -40,7 +38,6 @@ namespace Vampirizm.Patches
             if (!rune && !blood && !slime) return true;
             if (inventory == null) inventory = player.GetInventory();
             if (!inventory.ContainsItem(item)) return true;
-            // Hovered interactables (cooking stations, item stands) keep their vanilla item use.
             if (!fromInventoryGui)
             {
                 GameObject hover = player.GetHoverObject();
@@ -50,7 +47,6 @@ namespace Vampirizm.Patches
             return blood ? !BloodFeeding.TryDrink(player, inventory, item) : !SlimeProtection.TryApply(player, inventory, item);
         }
 
-        // Covers inventory consumption, placed food, feasts and consumable ammo checks.
         [HarmonyPrefix, HarmonyPatch(typeof(Player), nameof(Player.CanConsumeItem))]
         private static bool BeforeCanConsumeItem(Player __instance, ItemDrop.ItemData item, ref bool __result)
         {
@@ -60,8 +56,6 @@ namespace Vampirizm.Patches
                 return false;
             }
             if (item == null || ActiveVampire(__instance) == null) return true;
-            // Keep the inventory action enabled so Humanoid.UseItem can route the request to BloodFeeding.
-            // The UseItem prefix consumes it here and EatFood reroutes it as a final vanilla guard.
             if (BloodItemRegistry.IsBloodItem(item))
             {
                 __result = true;
@@ -73,8 +67,6 @@ namespace Vampirizm.Patches
             return false;
         }
 
-        // Direct consumers must also go through blood feeding: this food has no vanilla health stat,
-        // so vanilla ConsumeItem would otherwise remove it without calling EatFood.
         [HarmonyPrefix, HarmonyPatch(typeof(Player), nameof(Player.ConsumeItem))]
         private static bool BeforeConsumeItem(Player __instance, Inventory inventory, ItemDrop.ItemData item, ref bool __result)
         {
@@ -89,7 +81,6 @@ namespace Vampirizm.Patches
             return false;
         }
 
-        // Last guard for callers that skip CanConsumeItem: blood items go to BloodFeeding, ordinary food is refused.
         [HarmonyPrefix, HarmonyPatch(typeof(Player), nameof(Player.EatFood))]
         private static bool BeforeEatFood(Player __instance, ItemDrop.ItemData item, ref bool __result)
         {
@@ -103,15 +94,12 @@ namespace Vampirizm.Patches
             return false;
         }
 
-        // Vampire food placed in the world: vanilla ItemDrop.Eat removes the piece but grants nothing
-        // (the item has no vanilla food stats), so gate it first and route the gain to blood feeding after.
         [HarmonyPrefix, HarmonyPatch(typeof(ItemDrop), nameof(ItemDrop.Eat))]
         private static bool BeforeDropEat(ItemDrop __instance, ref bool __result)
         {
             ItemDrop.ItemData item = __instance.m_itemData;
             if (!BloodyStew.IsStew(item) && !VampireFoods.IsFood(item)) return true;
             Player player = Player.m_localPlayer;
-            // Non-vampires are refused with a message by the CanConsumeItem prefix inside vanilla Eat.
             if (player == null || ActiveVampire(player) == null) return true;
             if (BloodFeeding.CanDrinkPlaced(player, item)) return true;
             __result = false;
@@ -138,7 +126,6 @@ namespace Vampirizm.Patches
             if (!forceUpdate) ActiveVampire(__instance)?.TickFood(dt);
         }
 
-        // Vanilla Skills.GetSkillLevel and GetSkillFactor both pass through here, so the skills dialog shows the bonus too.
         [HarmonyPostfix, HarmonyPatch(typeof(SEMan), nameof(SEMan.ModifySkillLevel))]
         private static void AfterModifySkillLevel(Character ___m_character, global::Skills.SkillType skill, ref float level)
         {

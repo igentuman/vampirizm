@@ -2,7 +2,6 @@ using System;
 
 namespace Vampirizm.Core
 {
-    // Pure rules, independent of Unity and network ownership.
     public static class BloodRules
     {
         public static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
@@ -20,14 +19,11 @@ namespace Vampirizm.Core
             return basis + Clamp(level, 100f) * growth;
         }
 
-        // A constant bonus per blood unit prevents loss of stats when leveling up.
         public static float StatBonus(float blood, float capacity, float bonusPerBlood)
             => Clamp(blood, capacity) * Clamp(bonusPerBlood, 100f);
 
-        // Items are refused at a full bar; a small epsilon absorbs float drift.
         public static bool IsFull(float blood, float capacity) => Clamp(blood, capacity) >= Clamp(capacity, float.MaxValue) - 0.01f;
 
-        // Passive loss for an active-play interval, scaled like vanilla food burn.
         public static float PassiveDrain(float perMinute, float seconds, float rate)
         {
             if (!IsFinite(perMinute) || !IsFinite(seconds) || !IsFinite(rate)) return 0f;

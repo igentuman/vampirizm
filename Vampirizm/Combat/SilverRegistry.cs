@@ -5,7 +5,6 @@ using Vampirizm.Feeding;
 
 namespace Vampirizm.Combat
 {
-    // Silver is recognized by exact prefab ID, never by display name.
     internal static class SilverRegistry
     {
         private static ConfigEntry<string> _weaponSource;
@@ -33,7 +32,6 @@ namespace Vampirizm.Combat
 
         internal static bool IsSilver(ItemDrop.ItemData item) => Matches(_weapons, item);
 
-        // Every inventory slot counts as one stack, equipped items included.
         internal static int ContactStacks(Inventory inventory)
         {
             if (inventory == null || _contact.Count == 0) return 0;

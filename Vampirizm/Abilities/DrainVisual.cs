@@ -3,8 +3,6 @@ using Vampirizm.Networking;
 
 namespace Vampirizm.Abilities
 {
-    // Cosmetic side of drinking, run on every client from the vampire's published drink target:
-    // small blood splats between the victim and the vampire's face, and a periodic drinking sound.
     internal sealed class DrainVisual
     {
         private const float SplatInterval = 0.45f;

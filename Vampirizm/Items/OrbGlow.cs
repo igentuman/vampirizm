@@ -2,7 +2,6 @@ using UnityEngine;
 
 namespace Vampirizm.Items
 {
-    // Slow spin and light pulse of the orb model. A dropped orb (inside an ItemDrop) also bobs gently.
     internal sealed class OrbGlow : MonoBehaviour
     {
         [SerializeField] private Transform _orb;

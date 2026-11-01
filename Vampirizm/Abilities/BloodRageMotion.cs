@@ -2,7 +2,6 @@ using UnityEngine;
 
 namespace Vampirizm.Abilities
 {
-    // Shared procedural motion: renderer-independent hand curves in the player's metre-scale frame.
     internal static class BloodRageMotion
     {
         internal static void Hands(int phase, float progress, out Vector3 right, out Vector3 left)
@@ -23,13 +22,11 @@ namespace Vampirizm.Abilities
             }
             else if (phase == BloodRageCombatRules.Secondary)
             {
-                // Wider, further back wind-up and a lower, longer follow-through than the primary finisher.
                 rightStart = new Vector3(0.55f, 2.3f, -0.2f); rightEnd = new Vector3(0.3f, 0.65f, 1.05f);
                 leftStart = new Vector3(-0.55f, 2.3f, -0.2f); leftEnd = new Vector3(-0.3f, 0.65f, 1.05f);
                 rightArc = new Vector3(0.7f, 1.7f, 1.5f); leftArc = new Vector3(-0.7f, 1.7f, 1.5f);
                 if (progress < BloodRageCombatRules.HitWindowStart(phase))
                 {
-                    // Raise both hands before takeoff, then hold them overhead until propulsion starts.
                     float raise = Mathf.SmoothStep(0f, 1f, progress * BloodRageCombatRules.SecondaryDuration / BloodRageCombatRules.SecondaryHopAt);
                     right = Vector3.Lerp(new Vector3(0.65f, 1.2f, 0.25f), rightStart, raise);
                     left = Vector3.Lerp(new Vector3(-0.65f, 1.2f, 0.25f), leftStart, raise);
@@ -43,13 +40,26 @@ namespace Vampirizm.Abilities
                 leftStart = new Vector3(-0.45f, 2.1f, 0.05f); leftEnd = new Vector3(-0.28f, 1.15f, 0.6f);
                 rightArc = new Vector3(0.5f, 1.7f, 0.85f); leftArc = new Vector3(-0.5f, 1.7f, 0.85f);
             }
-            // Primary arcs live in the moving torso frame; the same conversion drives damage sweeps.
             right = Arc(rightStart, rightArc, rightEnd, sweep);
             left = Arc(leftStart, leftArc, leftEnd, sweep);
             if (phase == BloodRageCombatRules.Secondary) return;
-            // The free hand stays in a bent guard and follows the shoulder instead of hanging at idle.
-            if (phase == 0 || phase == 2) left = new Vector3(-0.38f, 1.4f, 0.4f);
-            if (phase == 1) right = new Vector3(0.38f, 1.4f, 0.4f);
+            Vector3 rightGuard = new Vector3(0.38f, 1.4f, 0.4f);
+            Vector3 leftGuard = new Vector3(-0.38f, 1.4f, 0.4f);
+            Vector3 rightReady = phase == 1 ? new Vector3(0.5f, 1.15f, 0.2f) : rightGuard;
+            Vector3 leftReady = phase == 0 ? new Vector3(-0.6f, 1.55f, 0.2f) : leftGuard;
+            if (phase == 0)
+                left = Arc(leftGuard, new Vector3(-0.55f, 1.45f, 0.12f), leftReady, sweep);
+            else if (phase == 1)
+                right = Arc(rightGuard, new Vector3(0.58f, 1.2f, 0.12f), rightReady, sweep);
+            else if (phase == 2)
+            {
+                left = Arc(leftGuard, new Vector3(-0.55f, 1.55f, 0.12f), new Vector3(-0.45f, 1.75f, 0.1f), sweep);
+                rightReady = new Vector3(0.45f, 2.1f, 0.05f);
+                leftReady = new Vector3(-0.45f, 2.1f, 0.05f);
+            }
+            float recover = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(BloodRageCombatRules.HitEnd, 1f, progress));
+            right = Vector3.Lerp(right, rightReady, recover);
+            left = Vector3.Lerp(left, leftReady, recover);
             StrikePose pose = BloodRageStrikeRules.Pose(phase, progress);
             float weight = BloodRageStrikeRules.PoseWeight(progress);
             Vector3 pivot = Vector3.up * 1.35f;
@@ -69,12 +79,10 @@ namespace Vampirizm.Abilities
         internal static float SweepProgress(float progress)
             => BloodRageStrikeRules.Sweep(progress);
 
-        // The rake completes well before the dash ends, then holds its extended pose while the body travels.
         internal static float SecondarySweepProgress(float progress)
             => Snap(Mathf.InverseLerp(BloodRageCombatRules.HitWindowStart(BloodRageCombatRules.Secondary),
                 BloodRageCombatRules.SecondaryRakeEnd, progress));
 
-        // Fast ease-out with a slight overshoot: the claws slam past the end point and settle back.
         internal static float Snap(float x)
         {
             const float back = 1.2f;

@@ -6,7 +6,6 @@ using Vampirizm.Visuals;
 
 namespace Vampirizm.Abilities
 {
-    // Replicated mode state; the visual owns the cosmetic transformation sequence.
     internal sealed class BloodRageAbility
     {
         private readonly Player _player;
@@ -28,7 +27,6 @@ namespace Vampirizm.Abilities
 
         internal void Toggle()
         {
-            // Repeated ability input must not cancel or restart the timed rage.
             if (Active) return;
             var settings = Plugin.Instance.Settings;
             bool busy = !_controller.CanChange || _controller.BatForm.Active || _controller.Dash.Active ||
@@ -47,7 +45,6 @@ namespace Vampirizm.Abilities
                 return;
             }
             if (_player.m_unarmedWeapon == null) return;
-            // Establish the effect before charging: a failed status application is free.
             if (!BloodRageEffect.Apply(_player)) return;
             if (!_controller.SpendBlood(BloodRageEffect.Cost)) { BloodRageEffect.Remove(_player); return; }
             _controller.Invisibility.End();
@@ -73,9 +70,8 @@ namespace Vampirizm.Abilities
         }
         internal void UpdateVisual()
         {
-            // Remove the previous additive attack pose before the transformation/finger layers run.
             Combat.RestorePose();
-            _visual.Update(Active && !_player.IsDead(), Combat.Animate);
+            _visual.Update(Active && !_player.IsDead(), Combat.Animate, Combat.UpdateTrails);
         }
 
         internal void OnJump()

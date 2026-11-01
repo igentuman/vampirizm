@@ -2,8 +2,6 @@ using UnityEngine;
 
 namespace Vampirizm.Building
 {
-    // The vanilla Bed handles claiming, respawn, shelter, enemies, and sleep eligibility.
-    // This component marks our variants and animates their optional lid on every client.
     public sealed class CoffinBed : MonoBehaviour
     {
         private const float CloseDelay = 2f;
@@ -46,7 +44,6 @@ namespace Vampirizm.Building
                     if (AttachedTo(player) == this) return true;
                     continue;
                 }
-                // The vanilla attachment connection identifies the exact bed, even if two are adjacent.
                 var view = player.GetComponent<ZNetView>();
                 if (view != null && view.IsValid() &&
                     view.GetZDO().GetConnectionZDOID(ZDOExtraData.ConnectionType.SyncTransform) == _view.GetZDO().m_uid)
