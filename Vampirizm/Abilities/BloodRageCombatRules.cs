@@ -13,8 +13,7 @@ namespace Vampirizm.Abilities
         public const float ClawSweepRadius = 0.6f, CharacterContactRadius = 0.75f;
         public const float SecondaryStaminaExtra = 3f;
         public const float TargetRange = 10f;
-        // Vanilla melee pauses the animator for 0.15 s on every landed swing (Attack.DoMeleeAttack).
-        public const float HitStop = 0.15f;
+        public const float LightHitStop = 0.045f, HeavyHitStop = 0.085f;
         // Seconds on the secondary attack clock: raise, hop, airborne rake, recovery.
         public const float SecondaryHopAt = 0.12f, SecondaryDashAt = 0.18f, SecondaryHopSpeed = 3.5f;
         public const float SecondaryRakeDuration = 0.14f;
@@ -24,10 +23,14 @@ namespace Vampirizm.Abilities
             => phase == Secondary ? string.Empty : phase == 1 ? "Knife Attack Combo (2)" :
                phase == 3 ? "Knife Attack Combo (3)" : "Knife Attack Combo (1)";
         public static float PrimaryClipDuration(int phase) => phase == 3 ? 0.5f : 0.4f;
+        public static float TrailStart(int phase) => phase == Secondary ? SecondaryDashAt / SecondaryDuration :
+            phase == 1 ? 0.118f : phase == 3 ? 0.272f : phase == 2 ? HitStart : 0.142f;
+        public static float TrailEnd(int phase) => phase == Secondary ? SecondarySwingEnd :
+            phase == 1 ? 0.763f : phase == 3 ? 0.58f : phase == 2 ? HitEnd : 0.832f;
         public static float HitWindowStart(int phase) => phase == Secondary ? SecondaryDashAt / SecondaryDuration :
-            phase == 1 ? 0.118271f : phase == 3 ? 0.272278f : 0.141925f;
+            phase == 2 ? 0.33f : phase == 3 ? 0.32f : 0.405f;
         public static float HitWindowEnd(int phase) => phase == Secondary ? SecondarySwingEnd :
-            phase == 1 ? 0.762643f : phase == 3 ? 0.517894f : 0.831975f;
+            phase == 2 ? HitEnd : phase == 3 ? 0.52f : 0.60f;
         public static float Duration(int phase, float sourceDuration)
             => phase == Secondary ? SecondaryDuration : sourceDuration / PrimaryAnimationSpeed;
         public static float Damage(float equivalentFist, bool secondary, float vampirismLevel = 1f, float bloodMagicLevel = 1f)

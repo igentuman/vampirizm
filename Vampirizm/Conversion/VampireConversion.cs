@@ -26,7 +26,7 @@ namespace Vampirizm.Conversion
             inventory.RemoveOneItem(item);
             player.GetZAnim().SetTrigger("interact");
             RitualEffect.Broadcast(player);
-            player.Message(MessageHud.MessageType.Center, "$vampirizm_converted_ritual");
+            ShowConversion(player, "$vampirizm_converted_ritual");
             return true;
         }
 
@@ -39,9 +39,14 @@ namespace Vampirizm.Conversion
             if (controller.State.IsVampire) return BiteConversionResult.AlreadyVampire;
             if (!settings.AcceptBiteConversion.Value) return BiteConversionResult.Refused;
             if (!controller.Convert()) return BiteConversionResult.Unavailable;
-            victim.Message(MessageHud.MessageType.Center,
-                global::Localization.instance.Localize("$vampirizm_converted_bite", attackerName));
+            ShowConversion(victim, global::Localization.instance.Localize("$vampirizm_converted_bite", attackerName));
             return BiteConversionResult.Converted;
+        }
+
+        private static void ShowConversion(Player player, string message)
+        {
+            player.Message(MessageHud.MessageType.Center, message);
+            player.Message(MessageHud.MessageType.TopLeft, "$vampirizm_first_evening", log: true);
         }
 
         private static string Message(RitualResult result)

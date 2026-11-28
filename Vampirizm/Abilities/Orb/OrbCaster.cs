@@ -1,3 +1,4 @@
+using System.Globalization;
 using UnityEngine;
 using Vampirizm.Core;
 
@@ -32,11 +33,12 @@ namespace Vampirizm.Abilities.Orb
             var settings = Plugin.Instance.Settings;
             float cost = OrbRules.EitrCost(settings.OrbBaseEitr.Value, _player.GetSkillFactor(global::Skills.SkillType.BloodMagic),
                 settings.OrbSkillEitrReduction.Value);
+            float maxEitr = _player.GetMaxEitr();
             OrbBlock block = OrbRules.CheckCast(_controller.IsActiveVampire, IsBusy(), Swarm.Mode, secondary, orb.m_durability,
-                orb.m_shared.m_useDurability, _player.GetEitr(), _player.GetMaxEitr(), cost);
+                orb.m_shared.m_useDurability, _player.GetEitr(), maxEitr, cost);
             if (block != OrbBlock.None)
             {
-                Report(block);
+                Report(block, cost, maxEitr);
                 return false;
             }
 
@@ -118,12 +120,12 @@ namespace Vampirizm.Abilities.Orb
                _player.InAttack() || _player.InDodge() || _player.IsStaggering() || _player.IsAttached() ||
                _player.IsSwimming() || _player.IsTeleporting() || _player.InEmote() || _player.IsKnockedBack();
 
-        private void Report(OrbBlock block)
+        private void Report(OrbBlock block, float cost, float maxEitr)
         {
             if (block == OrbBlock.NoEitr)
             {
                 Hud.instance?.EitrBarEmptyFlash();
-                return;
+                if (maxEitr >= cost) return;
             }
             if (Time.time < _nextMessage) return;
             _nextMessage = Time.time + MessageInterval;
@@ -140,6 +142,11 @@ namespace Vampirizm.Abilities.Orb
                     break;
                 case OrbBlock.NoEitrBar:
                     _player.Message(MessageHud.MessageType.Center, "$hud_eitrrequired");
+                    break;
+                case OrbBlock.NoEitr:
+                    _player.Message(MessageHud.MessageType.TopLeft, global::Localization.instance.Localize(
+                        "$vampirizm_orb_eitr_capacity", cost.ToString("0", CultureInfo.InvariantCulture),
+                        maxEitr.ToString("0.##", CultureInfo.InvariantCulture)));
                     break;
                 default:
                     _player.Message(MessageHud.MessageType.TopLeft, "$vampirizm_orb_busy");

@@ -22,7 +22,7 @@ namespace Vampirizm.Abilities
             Object.Destroy(root, 2f);
         }
 
-        internal static void PlayRage(Vector3 position)
+        internal static void PlayRitual(Vector3 position)
         {
             // Independent preset: bite splashes retain their existing size and particle counts.
             var root = new GameObject("VampirizmRageBloodSplash");
@@ -44,7 +44,94 @@ namespace Vampirizm.Abilities
             Object.Destroy(root, 2f);
         }
 
-        private static void CreateDroplets(Transform parent)
+        private static Transform _cuts;
+        private static ParticleSystem _jets, _haze, _fragments;
+        private static Mesh _shard;
+        private static Material _flesh;
+
+        internal static void PlayRage(Vector3 position, Vector3 cut, bool heavy)
+        {
+            if (_cuts == null)
+            {
+                _cuts = new GameObject("Vampirizm claw impacts").transform;
+                _jets = CreateDroplets(_cuts);
+                _haze = CreateMist(_cuts);
+                _fragments = CreateSystem(_cuts, "Torn flesh");
+                ConfigureCut(_jets, 24f, 4f, 8.5f, 0.045f, 0.11f, 0.38f, 1.4f, 256);
+                var jetColor = _jets.colorOverLifetime;
+                jetColor.color = new ParticleSystem.MinMaxGradient(Fade(Color.white, new Color(0.65f, 0.3f, 0.32f), 1f));
+                ConfigureCut(_haze, 55f, 0.7f, 2.6f, 0.14f, 0.3f, 0.28f, 0.2f, 80);
+                ConfigureCut(_fragments, 36f, 2.4f, 5.8f, 0.07f, 0.17f, 0.76f, 1.25f, 96);
+                PrepareFragments(_fragments);
+            }
+            Vector3 axis = (cut.normalized + Vector3.up * 0.18f).normalized;
+            _cuts.SetPositionAndRotation(position, Quaternion.FromToRotation(Vector3.forward, axis));
+            // World-space particles keep their trajectory when the next victim moves the emitters.
+            var burst = new ParticleSystem.EmitParams { applyShapeToPosition = true };
+            _jets.Emit(burst, heavy ? 38 : 18);
+            _haze.Emit(burst, heavy ? 11 : 5);
+            _fragments.Emit(burst, heavy ? 9 : 3);
+        }
+
+        private static void ConfigureCut(ParticleSystem particles, float angle, float slow, float fast,
+            float small, float large, float life, float gravity, int capacity)
+        {
+            var main = particles.main;
+            main.startSpeed = new ParticleSystem.MinMaxCurve(slow, fast);
+            main.startSize = new ParticleSystem.MinMaxCurve(small, large);
+            main.startLifetime = new ParticleSystem.MinMaxCurve(life * 0.7f, life);
+            main.gravityModifier = gravity;
+            main.maxParticles = capacity;
+            var shape = particles.shape;
+            shape.enabled = true;
+            shape.shapeType = ParticleSystemShapeType.Cone;
+            shape.radius = 0.045f;
+            shape.angle = angle;
+            var emission = particles.emission;
+            emission.enabled = false;
+            main.loop = true;
+            particles.Play(false);
+        }
+
+        private static void PrepareFragments(ParticleSystem particles)
+        {
+            if (_shard == null)
+            {
+                _shard = new Mesh { name = "Torn muscle sliver" };
+                _shard.vertices = new[] {
+                    new Vector3(-0.12f, 0.86f, 0.08f), new Vector3(0.37f, 0.14f, 0.03f),
+                    new Vector3(0.03f, -0.67f, -0.08f), new Vector3(-0.31f, -0.19f, 0.09f),
+                    new Vector3(0.06f, 0.06f, 0.29f), new Vector3(-0.08f, 0.18f, -0.24f)
+                };
+                _shard.triangles = new[] { 0,4,1, 1,4,2, 2,4,3, 3,4,0, 0,1,5, 1,2,5, 2,3,5, 3,0,5 };
+                _shard.RecalculateNormals();
+                _shard.RecalculateBounds();
+            }
+            var renderer = particles.GetComponent<ParticleSystemRenderer>();
+            renderer.renderMode = ParticleSystemRenderMode.Mesh;
+            renderer.mesh = _shard;
+            var shader = Shader.Find("Standard");
+            if (_flesh == null && shader != null && shader.isSupported)
+            {
+                _flesh = new Material(shader) { name = "Wet flesh", color = new Color(0.44f, 0.028f, 0.045f) };
+                _flesh.SetFloat("_Glossiness", 0.78f);
+            }
+            if (_flesh != null) renderer.sharedMaterial = _flesh;
+            var spin = particles.rotationOverLifetime;
+            spin.enabled = true;
+            spin.z = new ParticleSystem.MinMaxCurve(-11f, 11f);
+            var size = particles.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0.65f, 1f, 1f, 0f));
+            var collision = particles.collision;
+            collision.type = ParticleSystemCollisionType.World;
+            collision.collidesWith = LayerMask.GetMask("terrain", "static_solid", "piece");
+            collision.bounce = 0.12f;
+            collision.dampen = 0.8f;
+            collision.enabled = true;
+        }
+
+        private static ParticleSystem CreateDroplets(Transform parent)
         {
             var particles = CreateSystem(parent, "Droplets");
             var main = particles.main;
@@ -80,9 +167,10 @@ namespace Vampirizm.Abilities
             renderer.renderMode = ParticleSystemRenderMode.Stretch;
             renderer.lengthScale = 1.8f;
             renderer.velocityScale = 0.1f;
+            return particles;
         }
 
-        private static void CreateMist(Transform parent)
+        private static ParticleSystem CreateMist(Transform parent)
         {
             var particles = CreateSystem(parent, "Mist");
             var main = particles.main;
@@ -116,6 +204,7 @@ namespace Vampirizm.Abilities
 
             var renderer = particles.GetComponent<ParticleSystemRenderer>();
             renderer.renderMode = ParticleSystemRenderMode.Billboard;
+            return particles;
         }
 
         private static ParticleSystem CreateSystem(Transform parent, string name)

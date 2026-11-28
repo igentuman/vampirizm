@@ -26,17 +26,23 @@ namespace Vampirizm.Abilities
             if (template != null) Instantiate(template, point, rotation, scale, false);
         }
 
-        internal static void SpawnLocalSound(string name, Vector3 point, float volume)
+        internal static void SpawnLocalSound(string name, Vector3 point, float volume, AudioClip clip = null)
         {
             GameObject template = LocalCopy(name, null);
             if (template == null) return;
             GameObject effect = Object.Instantiate(template, _templateRoot.transform);
+            AudioClip[] clips = clip != null ? new[] { clip } : null;
             foreach (ZSFX sound in effect.GetComponentsInChildren<ZSFX>(true))
             {
                 sound.m_minVol *= volume;
                 sound.m_maxVol *= volume;
+                if (clips != null) sound.m_audioClips = clips;
             }
-            foreach (AudioSource source in effect.GetComponentsInChildren<AudioSource>(true)) source.volume *= volume;
+            foreach (AudioSource source in effect.GetComponentsInChildren<AudioSource>(true))
+            {
+                source.volume *= volume;
+                if (clip != null) source.clip = clip;
+            }
             effect.transform.position = point;
             effect.transform.SetParent(null, true);
             Object.Destroy(effect, EffectLifetime);

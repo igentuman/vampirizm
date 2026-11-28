@@ -81,7 +81,9 @@ namespace Vampirizm.Networking
         {
             attackerZdo = ZDOMan.instance?.GetZDO(attacker);
             if (attackerZdo == null || attackerZdo.GetOwner() != sender || !attackerZdo.GetBool(VampireNetwork.VampireKey)) return false;
-            float range = Plugin.Instance.Settings.BiteRange.Value + DistanceTolerance;
+            // The victim owner can still see the bat's position from before the pull.
+            float range = (attackerZdo.GetBool(VampireNetwork.BatFormKey)
+                ? DrainRules.BatRange : Plugin.Instance.Settings.BiteRange.Value) + DistanceTolerance;
             Vector3 position = attackerZdo.GetPosition();
             return (position - DrainTargeting.ClosestPoint(victim, position)).sqrMagnitude <= range * range;
         }

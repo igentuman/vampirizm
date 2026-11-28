@@ -146,7 +146,7 @@ namespace Vampirizm.Configuration
                 "Food timer in seconds that a drunk blood item puts in the food list, before the burn multiplier. " +
                 "The same item can be drunk again once half of it has burnt, like vanilla food. The entry adds no stats. Bloody stew uses 1500 seconds instead.");
             XpPerItemBlood = Bind(config, "Feeding", "Experience per blood", 2f, 0f, 100f,
-                "Vampirism skill experience per unit of item blood that entered a non-full bar.");
+                "Vampirism experience per unit of item blood absorbed. Absorbing less than half the portion gradually reduces this rate.");
             SunDamage = Weakness(config, "Sun damage", 2f, 0f, 1000f,
                 "Flat damage per sunlight tick. Armor and resistances do not reduce it.");
             SunDamageFraction = Weakness(config, "Sun damage fraction", 0.02f, 0f, 1f,

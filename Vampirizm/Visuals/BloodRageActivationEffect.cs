@@ -1,5 +1,6 @@
 using UnityEngine;
 using Vampirizm.Abilities;
+using Vampirizm.Audio;
 using Object = UnityEngine.Object;
 
 namespace Vampirizm.Visuals
@@ -10,7 +11,7 @@ namespace Vampirizm.Visuals
 
         internal static void Play(Player player)
         {
-            EffectSpawner.SpawnLocalCopy("sfx_ghost_death", null, player.GetCenterPoint(), Quaternion.identity, 1f);
+            EffectSpawner.SpawnLocalSound("sfx_ghost_death", player.GetCenterPoint(), 1f, EmbeddedSounds.GetClip("rage_on"));
             Transform playerTransform = player.transform;
             Vector3 chest = playerTransform.position + Vector3.up * 1.25f;
             for (int side = -1; side <= 1; side++)

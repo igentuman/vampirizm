@@ -32,6 +32,7 @@ New to the mod? Read the simple **[Player Guide](PLAYER_GUIDE.md)**.
 - **Orb of Vampire.** A craftable one-handed orb that summons blood bats: a swarm that bites the creature you aim at and brings back blood, or a circle of bats that guards you and takes creature hits. Costs eitr, uses Blood magic.
 - **Blood Altar sacrifices.** Offer trophies, pay gold and sacrifice a nearby feeding donor to earn permanent character stat bonuses. Progress stays with your character across deaths and worlds; server settings control recipes, prices and rewards.
 - **Bats are friendly.** Cave bats never attack vampires, even when hit. Vampires can still kill them.
+- **Creatures ignore experienced vampires.** At Vampirism 50, regular skeletons, Ghosts and Blobs stop targeting you. At 55, regular Draugr and Rancid Remains do the same, followed by Draugr Elites and Oozers at 65 and Wraiths at 75. If you damage one of these creatures, it can target you for 60 seconds after your last hit.
 - **Halloween serpent.** Once per world, the first alerted sea serpent becomes the **Serpent King**. The saved `spawned_serpent_king` world flag prevents any further transformations, including after reloads or the King's death. The King uses the native bossbar, regenerates **5 HP per second**, and never despawns from daylight, event expiry or player distance; it persists until killed. On its first alert, it rises and roars, grows to twice its normal size and gains twice its normal HP (preserving its health percentage). Two skinned necks and heads branch from its body and mirror the main head's animation and direction. The normal bite keeps its vanilla damage; the left head uses Fader's flamebreath particles to poison targets and the right adds Moder's frost breath to freeze them, each with an independent 60-second cooldown. Each breath applies its status for 10 seconds and deals 7 HP per second (70 HP total before resistance and difficulty modifiers), with no initial boss damage. Frost retains the native freezing slow. Repeated hits refresh the matching status; poison and frost can coexist. Both breaths use the serpent's rise-and-roar animation before firing. Transformation and cooldowns survive world reloads. Custom scream audio replaces alert and taunt roars, with a separate death sound; both WAV files are embedded in the mod DLL.
 - **Rebindable controls** on Valheim's Controls tab, plus optional gamepad buttons.
 - **English and Russian** localization.
@@ -54,7 +55,7 @@ You can be turned in one of two ways:
 - **Vampire Rune.** Craft it at a **Workbench** from `Leech trophy ×1 + Stone ×1 + Ruby ×2`. Use it from the inventory or hotbar **at night, in clear weather (no rain, storm, snow, mist, fog or ash), under open sky** (not under a roof or in a dungeon). If any of these conditions isn't met, you'll see the reason and the rune is not spent. When it works, a blood vortex gathers around you under a growing red glow, then red lightning strikes: a column of blood, a shockwave and a camera shake. Nearby players see it too.
 - **Bite from another vampire.** A vampire can turn you by biting, unless the server has disabled it or you turned off `Accept conversion by bite` in your local config.
 
-After you turn, your food is cleared and you start with 25% of your blood capacity.
+After you turn, your food is cleared and you start with 25% of your blood capacity. A brief first-night tip explains how to bite and where to shelter.
 
 ### Living on blood
 
@@ -74,7 +75,7 @@ After you turn, your food is cleared and you start with 25% of your blood capaci
 - **Drinking items.** Use raw meat or blood items from the inventory or hotbar. The tooltip shows how much blood each item gives.
   - With a full bar, nothing is consumed.
   - Blood beyond your capacity is lost.
-  - Items give skill experience: 2 XP per unit of blood that actually entered your bar.
+  - Items give up to 2 XP per unit of blood absorbed. You get the full rate when at least half the portion fits. Small top-ups earn less XP per unit.
   - You can still put raw meat on a cooking station normally.
 
 | Item | Blood | Item | Blood |
@@ -123,7 +124,7 @@ To bite, have nothing in your hands (no weapon, shield or torch). Look toward a 
   - Boars, deer, necks, hares, chickens/hens, wolves, bjorns (bears), lox and goblins (Fulings) are donors.
   - Undead, greydwarves, blobs, surtlings, seekers, bosses and tamed creatures are never donors.
   - Goblin Brutes and bjorns give blood but are too big to hold.
-- **Experience.** Bites give 4 XP per unit of blood that actually entered your bar (items give 2). A creature stops giving XP once you have drunk more blood from it than its max HP.
+- **Experience.** Bites give 4 XP per unit of blood that actually entered your bar. A creature stops giving XP once you have drunk more blood from it than its max HP.
 - **Players.** Biting a player never gives blood. Instead, it can convert them (see above).
 
 ### Weaknesses
@@ -157,7 +158,7 @@ Vampires can claim and sleep in two coffins, built with the hammer under **Furni
 ![Wooden coffin](publish/images/wooden_coffin.png)
 ![Vampire's coffin](publish/images/vampires_coffin.png)
 
-Coffins retain bed ownership, respawning, shelter/fire checks and the normal sleep cooldown. Blood is restored once when a living vampire wakes from an actual sleep, capped at blood capacity; simply lying down and getting up grants nothing. Both use the Bed comfort group, so their comfort does not stack with other beds. The wooden coffin has no lid; the vampire coffin's iron-trimmed lid closes while occupied and opens when vacated, including for remote players. The original models, textures, rendered icons and Blender generation script are in `Vampirizm/Assets/Coffins/` (see its README).
+Coffins retain bed ownership, respawning, shelter/fire checks and the normal sleep cooldown. Blood is restored once when a living vampire wakes from an actual sleep, capped at blood capacity; simply lying down and getting up grants nothing. Coffin comfort applies only to vampires; ordinary players receive no comfort from nearby coffins. Both use the Bed comfort group, so their comfort does not stack with other beds. The wooden coffin has no lid; the vampire coffin's iron-trimmed lid closes while occupied and opens when vacated, including for remote players. The original models, textures, rendered icons and Blender generation script are in `Vampirizm/Assets/Coffins/` (see its README).
 
 ### Blood altar
 
@@ -229,7 +230,7 @@ Unlocked abilities appear as icons in the bottom-left corner of the HUD. Icons t
   - It stops just before walls, steep slopes and creatures. If there is no room, it doesn't start and costs nothing.
   - You can't dash in the air, in water, while biting, attacking, dodging, sitting, overweight or in build mode.
   - There is no invulnerability during a dash.
-- **Blood Rage.** Press **Q** (rebind "Vampire: blood rage" in Settings → Controls). Pressing the ability key again while active has no effect. While its status icon counts down, gain +20 effective Run, Jump, Dodge, Blocking, Unarmed, Swim and Sneak, additive with food; normal skill effectiveness caps remain. Jumps gain an additional 25% height without changing horizontal speed. Activation coils the body before a burst of crimson sparks, an expanding pressure ring, a red flash and a wing unfurl. Long curved claws, a breathing predatory stance, rising blood embers and a pulsing red glint remain on local and remote characters. Textured cave-bat wings react to movement, jump takeoff and each claw strike; the glow surges with attacks. Cape equipment is excluded from the glint. The effect ends on death, cure, teleport, disable or expiry and is not saved. Cooldown starts on exit. Invisibility and Bat Form cannot be activated during Rage. Hand equipment is unequipped and restored on exit when still owned; weapons, shields, torches and tools cannot be equipped during Rage. Primary attack uses Skoll and Hati’s native dual-knives animations with open claw fingers, with a one-input combo buffer. The four-hit sequence uses native clip 1 → 2 → 1 → 3 (finisher). Each primary deals (native bare-fist damage +15), multiplied by Vampirism (×1–3) and Blood magic (×1–3), as slash damage. The complete native clips play at 1.125× speed: about 0.356 seconds per slash and 0.444 seconds for the finisher, before hit-stop. Secondary uses the normal secondary binding for a two-handed swing dealing 3× primary claw damage, in 0.65 seconds, with a 1-second cooldown even on misses. It automatically dashes up to 7 m toward the nearest visible attackable mob whose body intersects an 18° horizontal aim cone within 10 m; without a target it dashes up to 7 m straight forward. Each attacking hand draws three narrow, smoothly fading crimson ribbons anchored to the visible claw tips. The lunge adds a blood wake and a short camera kick on takeoff; the combo finisher has its own smaller camera accent. Jumping and camera pitch do not disable target acquisition. Primary attacks preserve the native dual-knives body, arm and wrist motion; both hands use open fingers instead of the closed knife grip. Damage sweeps sample the same hand motion, and hit windows, trails, wings and glow follow the native swing timing. The secondary coils the hips and spine, tucks the airborne legs and drives both shoulders and wrists through the rake. Grounded feet remain planted as the pelvis moves. Airborne lunges move horizontally and are allowed once until landing, retaining the normal jump/fall trajectory and fall damage. Primary swings spend ordinary primary unarmed stamina; secondary costs 3 additional stamina after modifiers. Confirmed damage to one or more eligible blood donors restores 5 blood total per swing, including killing blows. Non-donors and misses give no blood. Blocking/parrying and dodging are available between attacks; Rage blocks Orb casting and clears existing Orb bats on entry. Local and remote primary attacks sample private, event-free native clips; secondary motion uses procedural player-rig poses. Animation fit, lunge physics and multiplayer timing still need in-game validation.
+- **Blood Rage.** Press **Q** (rebind "Vampire: blood rage" in Settings → Controls). Pressing the ability key again while active has no effect. While its status icon counts down, gain +20 effective Run, Jump, Dodge, Blocking, Unarmed, Swim and Sneak, additive with food; normal skill effectiveness caps remain. Jumps gain an additional 25% height without changing horizontal speed. Activation coils the body before a burst of crimson sparks, an expanding pressure ring, a red flash and a wing unfurl. Long curved claws, a breathing predatory stance, rising blood embers and a pulsing red glint remain on local and remote characters. Textured cave-bat wings react to movement, jump takeoff and each claw strike; the glow surges with attacks. Cape equipment is excluded from the glint. The effect ends on death, cure, teleport, disable or expiry and is not saved. Cooldown starts on exit. Invisibility and Bat Form cannot be activated during Rage. Hand equipment is unequipped and restored on exit when still owned; weapons, shields, torches and tools cannot be equipped during Rage. Primary attack uses Skoll and Hati’s native dual-knives animations with open claw fingers, with a one-input combo buffer. A rising right-hand rake follows the two opening slashes and leads into the finisher. Each primary deals (native bare-fist damage +15), multiplied by Vampirism (×1–3) and Blood magic (×1–3), as slash damage. The complete native clips play at 1.125× speed: about 0.356 seconds per slash and 0.444 seconds for the finisher, before hit-stop. Secondary uses the normal secondary binding for a two-handed swing dealing 3× primary claw damage, in 0.65 seconds, with a 1-second cooldown even on misses. It automatically dashes up to 7 m toward the nearest visible attackable mob whose body intersects an 18° horizontal aim cone within 10 m; without a target it dashes up to 7 m straight forward. Each attacking hand draws three narrow, smoothly fading crimson ribbons anchored to the visible claw tips. The lunge adds a blood wake and a short camera kick on takeoff; confirmed heavy hits add a local camera kick. Jumping and camera pitch do not disable target acquisition. The opening pair and finisher preserve the native dual-knives body, arm and wrist motion; both hands use open fingers instead of the closed knife grip. Damage sweeps sample the same hand motion, and hit windows, trails, wings and glow follow the native swing timing. The secondary coils the hips and spine, tucks the airborne legs and drives both shoulders and wrists through the rake. Grounded feet remain planted as the pelvis moves. Airborne lunges move horizontally and are allowed once until landing, retaining the normal jump/fall trajectory and fall damage. Primary swings spend ordinary primary unarmed stamina; secondary costs 3 additional stamina after modifiers. Confirmed damage to one or more eligible blood donors restores 5 blood total per swing, including killing blows. Non-donors and misses give no blood. Blocking/parrying and dodging are available between attacks; Rage blocks Orb casting and clears existing Orb bats on entry. The rising rake and secondary use procedural player-rig poses. Confirmed donor hits throw blood and tumbling fragments along the cut. Animation fit, lunge physics and multiplayer timing still need in-game validation.
 
 - **Invisibility.**
   - Other players can't see you, and mobs and bosses won't target you. You see yourself as semi-transparent.
@@ -240,7 +241,8 @@ Unlocked abilities appear as icons in the bottom-left corner of the HUD. Icons t
   - Hold sprint to fly twice as fast. Sprinting in the air costs no stamina.
   - The bat squeaks and flaps its wings now and then, and a magic puff with a screech marks each transformation. Other players see and hear it too.
   - Items, interaction, building, attacks, parry and dodge are blocked.
-  - Secondary attack bites for 20 base damage, multiplied by Vampirism (×1–5) and Blood magic (×1–2), and restores up to 5 blood per tick.
+  - Armor pieces grant no armor or direct damage resistance in bat form. Current and maximum health carry over when you transform.
+  - Secondary attack pulls you toward the nearest visible bite target within 4 m, measured between bodies. It can pull you up or down and stops at obstacles. The bite deals 20 base damage, multiplied by Vampirism (×1–5) and Blood magic (×1–2), and restores up to 5 blood per tick.
   - The form ends when you die, teleport, enter water, are staggered, are cured or run out of blood.
 
 Rebind the abilities in **Settings → Controls** (rows named "Vampire: …"). Gamepad buttons can be set only in the config file (see [Controls](#controls)).
@@ -249,7 +251,7 @@ Rebind the abilities in **Settings → Controls** (rows named "Vampire: …"). G
 
 Crafted at a **Galdr table** (level 2) from 10 Ruby, 5 Eitr and 1 Surtling core. Upgrades add 5 Ruby and 5 Eitr per level, up to quality 3. The required table level is capped at what the Galdr table can reach, so the top quality stays craftable. Repaired at the Galdr table.
 
-Hold it in the right hand (the left hand stays free for a shield or torch). Only vampires can cast; every cast plays the use animation, costs **55 eitr** reduced by Blood magic like vanilla staffs (−33% at level 100), uses 1 durability and raises **Blood magic**. Bat bites raise Blood magic too.
+Hold it in the right hand (the left hand stays free for a shield or torch). Only vampires can cast. Each cast costs **55 eitr** at base. The Blood magic discount is applied first (up to 33%), then the cost is rounded down. You can cast with exactly that much eitr. With the default settings, at zero Blood magic and without eitr bonuses, your capacity reaches 55 at Vampirism level 51. Each cast plays the use animation, uses 1 durability and raises Blood magic. Bat bites raise Blood magic too.
 
 | Quality | Bats (swarm and shield) | Shield time | Durability |
 |---|---|---|---|
@@ -339,7 +341,7 @@ Item and creature lists are comma-separated, case-sensitive Valheim prefab IDs.
 | Allow meads | `true` | server | Vampires can drink meads and other consumables that only apply a status effect. Food is always refused. |
 | Food burn multiplier | `2` | server | How many times faster food bar entries run out for a vampire. Bloody stew is exempt. |
 | Blood item food time | `1200` | server | Food timer in seconds a drunk blood item puts in the food list, before the burn multiplier. Adds no stats. Bloody stew has its own 1500-second timer. |
-| Experience per blood | `2` | server | Skill XP per unit of item blood that enters the bar. |
+| Experience per blood | `2` | server | Full XP rate per unit of item blood absorbed. The rate tapers when less than half the portion fits. |
 
 ### `[Weaknesses]`
 
@@ -430,7 +432,7 @@ Item and creature lists are comma-separated, case-sensitive Valheim prefab IDs.
 
 | Setting | Default | Scope | Description |
 |---|---|---|---|
-| Base eitr | `55` | server | Eitr per cast before the Blood magic reduction. |
+| Base eitr | `55` | server | Eitr per cast before the Blood magic reduction and rounding down. |
 | Skill eitr reduction | `0.33` | server | Fraction of the cost removed at Blood magic 100. |
 | Base bats | `7` | server | Bats of a base quality orb, for swarm and shield. |
 | Bats per level | `2` | server | Extra bats per upgrade. |

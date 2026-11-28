@@ -9,6 +9,7 @@ namespace Vampirizm.Feeding
     public static class DrainRules
     {
         public const float DefaultRange = 1f;
+        public const float BatRange = 4f;
         public const float ScanAngle = 45f;
         public const float ApproachDuration = 0.18f;
 
@@ -41,6 +42,14 @@ namespace Vampirizm.Feeding
 
         public static float Experience(float acceptedBlood, float xpPerBlood, bool victimAllowsXp)
             => victimAllowsXp ? Blood(acceptedBlood, xpPerBlood) : 0f;
+
+        public static float ItemExperience(float acceptedBlood, float offeredBlood, float xpPerBlood)
+        {
+            if (!BloodRules.IsFinite(offeredBlood) || offeredBlood <= 0f) return 0f;
+            float accepted = BloodRules.Clamp(acceptedBlood, offeredBlood);
+            float efficiency = Math.Min(1f, 0.5f + accepted / offeredBlood);
+            return Blood(accepted, xpPerBlood) * efficiency;
+        }
 
         public static int MaxTicks(float maxDuration, float interval)
         {

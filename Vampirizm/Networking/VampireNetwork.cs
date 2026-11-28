@@ -91,6 +91,19 @@ namespace Vampirizm.Networking
             return view != null && view.IsValid() && view.GetZDO().GetBool(VampireKey);
         }
 
+        internal static float Level(Player player)
+        {
+            if (player == Player.m_localPlayer)
+            {
+                var controller = player.GetComponent<VampireController>();
+                if (controller != null) return controller.State.IsVampire ? controller.Level : 0f;
+            }
+            var view = player.GetComponent<ZNetView>();
+            if (view == null || !view.IsValid()) return 0f;
+            ZDO zdo = view.GetZDO();
+            return zdo.GetBool(VampireKey) ? zdo.GetFloat(LevelKey) : 0f;
+        }
+
         internal static void SetBatForm(ZNetView view, bool active)
         {
             if (view == null || !view.IsValid() || !view.IsOwner()) return;

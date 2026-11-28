@@ -11,7 +11,7 @@ namespace Vampirizm.Networking
         internal const string SessionStartedKey = "com.igentuman.vampirizm.ragestart";
         internal const string SessionKey = "com.igentuman.vampirizm.ragesession";
         private const string SessionRpc = "Vampirizm_RageSession", AttackRpc = "Vampirizm_RageAttack",
-            CancelRpc = "Vampirizm_RageCancel", HitRpc = "Vampirizm_RageHit", ResultRpc = "Vampirizm_RageResult", SplashRpc = "Vampirizm_RageSplash";
+            CancelRpc = "Vampirizm_RageCancel", HitRpc = "Vampirizm_RageHit", ResultRpc = "Vampirizm_RageResult", SplashRpc = "Vampirizm_RageCut";
         private static ZRoutedRpc _registered;
         internal static double Now => ZNet.instance != null ? ZNet.instance.GetTime().Ticks / (double)TimeSpan.TicksPerSecond : 0d;
 
@@ -22,10 +22,10 @@ namespace Vampirizm.Networking
             BloodRageAttackLedger state = character.gameObject.AddComponent<BloodRagePeerState>().Ledger;
             view.Register<ZPackage>(HitRpc, (sender, package) => OnHit(character, state, sender, package));
             if (!(character is Player player)) return;
-            view.Register<Vector3>(SplashRpc, (sender, point) =>
+            view.Register<Vector3, Vector3, bool>(SplashRpc, (sender, point, cut, heavy) =>
             {
                 if (sender == view.GetZDO().GetOwner() && SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
-                    BloodSplashEffect.PlayRage(point);
+                    BloodSplashEffect.PlayRage(point, cut, heavy);
             });
             view.Register<ZPackage>(SessionRpc, (sender, package) =>
             {
@@ -71,7 +71,9 @@ namespace Vampirizm.Networking
                 ZDOID target = package.ReadZDOID();
                 bool donor = package.ReadBool();
                 Vector3 point = package.ReadVector3();
-                VampireController.Local?.BloodRage?.Combat.Confirm(sender, session, sequence, target, donor, point);
+                Vector3 cut = package.GetPos() < package.Size() ? package.ReadVector3() : Vector3.forward;
+                bool heavy = package.GetPos() < package.Size() && package.ReadBool();
+                VampireController.Local?.BloodRage?.Combat.Confirm(sender, session, sequence, target, donor, point, cut, heavy);
             });
         }
 
@@ -91,8 +93,8 @@ namespace Vampirizm.Networking
             player.GetComponent<ZNetView>().InvokeRPC(ZNetView.Everybody, AttackRpc, package);
         }
 
-        internal static void PublishSplash(Player player, Vector3 point)
-            => player.GetComponent<ZNetView>().InvokeRPC(ZNetView.Everybody, SplashRpc, point);
+        internal static void PublishSplash(Player player, Vector3 point, Vector3 cut, bool heavy)
+            => player.GetComponent<ZNetView>().InvokeRPC(ZNetView.Everybody, SplashRpc, point, cut, heavy);
 
         internal static void PublishCancel(Player player, int session, int sequence)
         {
@@ -103,11 +105,12 @@ namespace Vampirizm.Networking
             view.InvokeRPC(ZNetView.Everybody, CancelRpc, package);
         }
 
-        internal static void RequestHit(Character target, Player player, int session, int sequence, int phase, HitData hit)
+        internal static void RequestHit(Character target, Player player, int session, int sequence, int phase, HitData hit, Vector3 cut)
         {
             var package = new ZPackage();
             package.Write(player.GetZDOID()); package.Write(session); package.Write(sequence); package.Write(phase);
             hit.Serialize(ref package);
+            package.Write(cut);
             target.GetComponent<ZNetView>().InvokeRPC(HitRpc, package);
         }
 
@@ -130,6 +133,9 @@ namespace Vampirizm.Networking
                 BloodRageCombat.Obstructed(origin, point, victim.gameObject)) return;
             var hit = new HitData();
             hit.Deserialize(ref package);
+            Vector3 cut = package.GetPos() < package.Size() ? package.ReadVector3() : attacker.transform.forward;
+            float magnitude = cut.sqrMagnitude;
+            cut = magnitude > 0.01f && magnitude < 2f ? cut.normalized : attacker.transform.forward;
             float damage = hit.m_damage.m_slash;
             if (float.IsNaN(damage) || float.IsInfinity(damage) || damage <= 0f || damage > 100000f ||
                 !victimState.AcceptVictim(attackerId.ToString(), session, sequence, Now)) return;
@@ -154,6 +160,7 @@ namespace Vampirizm.Networking
             if (victim.GetHealth() >= health) return;
             var reply = new ZPackage();
             reply.Write(session); reply.Write(sequence); reply.Write(victimId); reply.Write(donor); reply.Write(point);
+            reply.Write(cut); reply.Write(phase >= 3);
             ZRoutedRpc.instance?.InvokeRoutedRPC(sender, ResultRpc, reply);
         }
     }

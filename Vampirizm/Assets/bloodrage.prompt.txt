@@ -1,0 +1,6 @@
+Generated with the built-in image_gen tool on 2026-10-23. Transparent background.
+
+Use case: stylized-concept
+Asset type: square fantasy RPG status effect inventory icon, readable at 32 pixels
+Primary request: Blood Rage vampire ability: a single ivory clawed hand with five long curved black-red talons, framed by compact dark bat wings and a vivid crimson blood aura. Painterly Valheim-style rustic fantasy game icon, strong simple silhouette, centered, fills square with small padding, red and ivory highlights, no text, no border, no watermark.
+Scene/backdrop: transparent background.

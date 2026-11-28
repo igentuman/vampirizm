@@ -26,7 +26,7 @@ namespace Vampirizm.Abilities.Orb
         {
             float cost = Math.Max(0f, Finite(baseCost));
             float factor = Clamp01(skillFactor);
-            return cost - cost * Clamp01(reduction) * factor;
+            return (float)Math.Floor(cost - cost * Clamp01(reduction) * factor);
         }
 
         public static bool ConvertsShield(SwarmMode mode, bool secondary) => !secondary && mode == SwarmMode.Shield;
@@ -41,7 +41,7 @@ namespace Vampirizm.Abilities.Orb
             float price = Math.Max(0f, Finite(cost));
             if (price <= 0f) return OrbBlock.None;
             if (!(maxEitr > 0f)) return OrbBlock.NoEitrBar;
-            if (!BloodRules.IsFinite(eitr) || eitr < price + 0.1f) return OrbBlock.NoEitr;
+            if (!BloodRules.IsFinite(eitr) || eitr < price) return OrbBlock.NoEitr;
             return OrbBlock.None;
         }
 

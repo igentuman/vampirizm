@@ -10,6 +10,7 @@ namespace Vampirizm.Abilities
     internal sealed class DrainAbility
     {
         private const float RangeTolerance = 0.75f;
+        private const float BatBiteReach = 1f;
         private const float SignificantHitFraction = 0.1f;
         private static readonly int SightMask = LayerMask.GetMask("Default", "static_solid", "Default_small", "piece", "terrain", "blocker");
         private static readonly AccessTools.FieldRef<Character, Vector3> LookDir = AccessTools.FieldRefAccess<Character, Vector3>("m_lookDir");
@@ -22,6 +23,7 @@ namespace Vampirizm.Abilities
         private readonly VampireController _controller;
         private readonly DrainTracker _tracker = new DrainTracker();
         private readonly DrainApproach _approach;
+        private Character _batApproachTarget;
         private Character _target;
         private bool _active;
         private bool _emote;
@@ -41,7 +43,7 @@ namespace Vampirizm.Abilities
             _approach = new DrainApproach(player);
         }
 
-        internal bool Active => _active || _approach.Active;
+        internal bool Active => _active || _approach.Active || _batApproachTarget != null;
 
         internal void Input(bool pressed)
         {
@@ -56,34 +58,41 @@ namespace Vampirizm.Abilities
                 _player.Message(MessageHud.MessageType.TopLeft, "$vampirizm_bite_cooldown");
                 return;
             }
-            if (!_controller.CanChange || _controller.Dash.Active || _player.InAttack() || _player.InDodge() ||
-                _player.IsKnockedBack() || _player.IsAttached() || _player.IsStaggering() || _player.IsTeleporting()) return;
-            Character target = FindTarget(settings.BiteRange.Value);
+            if (!CanBite()) return;
+            bool batForm = _controller.BatForm.Active;
+            float range = batForm ? DrainRules.BatRange : settings.BiteRange.Value;
+            Character target = FindTarget(range, batForm);
             if (target == null)
             {
                 _player.Message(MessageHud.MessageType.Center, "$vampirizm_bite_no_target");
                 return;
             }
+            if (!(target is Player) && BloodRules.IsFull(_controller.State.Blood, _controller.Capacity))
+            {
+                _player.Message(MessageHud.MessageType.Center, "$vampirizm_blood_full");
+                return;
+            }
+
+            _approach.Begin(target, batForm);
+            if (batForm) _batApproachTarget = target;
+            else StartBite(target);
+        }
+
+        private bool CanBite()
+            => _controller.CanChange && !_controller.Dash.Active && !_player.InAttack() && !_player.InDodge() &&
+               !_player.IsKnockedBack() && !_player.IsAttached() && !_player.IsStaggering() && !_player.IsTeleporting();
+
+        private void StartBite(Character target)
+        {
+            var settings = Plugin.Instance.Settings;
             if (target is Player human)
             {
-                _approach.Begin(target);
                 DrainNetwork.RequestBite(human, _player.GetZDOID(), _player.GetPlayerName());
                 PlayAnimation();
                 _cooldownUntil = Time.time + settings.BiteCooldown.Value;
                 return;
             }
-            if (!DonorRegistry.CanFeed(target))
-            {
-                _player.Message(MessageHud.MessageType.Center, "$vampirizm_bite_forbidden");
-                return;
-            }
-            if (BloodRules.IsFull(_controller.State.Blood, _controller.Capacity))
-            {
-                _player.Message(MessageHud.MessageType.Center, "$vampirizm_blood_full");
-                return;
-            }
             _target = target;
-            _approach.Begin(target);
             _active = true;
             _draining = true;
             _emoteSpeed = 0f;
@@ -101,6 +110,16 @@ namespace Vampirizm.Abilities
         {
             if (!_controller.IsActiveVampire || !_controller.CanChange) _approach.End();
             _approach.Update();
+            if (_batApproachTarget != null && !_approach.Active)
+            {
+                Character target = _batApproachTarget;
+                _batApproachTarget = null;
+                if (_controller.IsActiveVampire && _controller.BatForm.Active && !_player.IsSwimming() && CanBite())
+                {
+                    if (IsCandidate(target, BatBiteReach, out _)) StartBite(target);
+                    else _player.Message(MessageHud.MessageType.Center, "$vampirizm_bite_escaped");
+                }
+            }
             if (!_active) return;
             string reason = InterruptReason();
             if (reason != null)
@@ -182,6 +201,7 @@ namespace Vampirizm.Abilities
         internal void End(string message = null)
         {
             _approach.End();
+            _batApproachTarget = null;
             if (!_active) return;
             _active = false;
             DrainNetwork.RequestRelease(_target, _tracker.Session);
@@ -207,13 +227,13 @@ namespace Vampirizm.Abilities
             _lastHealth = health;
             if (significantHit) return "$vampirizm_bite_interrupted";
             if (_target == null || _target.IsDead() || !_target.GetComponent<ZNetView>().IsValid()) return "";
-            float range = settings.BiteRange.Value + RangeTolerance;
+            float range = (_controller.BatForm.Active ? BatBiteReach : settings.BiteRange.Value) + RangeTolerance;
             if (DrainTargeting.DistanceSquared(_player, _target) > range * range ||
                 !InSight(_target)) return "$vampirizm_bite_escaped";
             return null;
         }
 
-        private Character FindTarget(float range)
+        private Character FindTarget(float range, bool batForm)
         {
             Character best = null;
             float bestDistance = float.MaxValue;
@@ -223,28 +243,29 @@ namespace Vampirizm.Abilities
             forward.Normalize();
             foreach (Character character in Character.GetAllCharacters())
             {
-                if (!IsCandidate(character, range)) continue;
-                Vector3 offset = character.transform.position - _player.transform.position;
-                float distance = DrainTargeting.DistanceSquared(_player, character);
-                offset.y = 0f;
-                float dot = offset.sqrMagnitude > 0.0001f ? Vector3.Dot(forward, offset.normalized) : 1f;
-                if (!DrainRules.IsInScan(distance, dot, range)) continue;
-                if (distance < bestDistance)
+                if (!IsCandidate(character, range, out float distance) || distance >= bestDistance) continue;
+                if (!batForm)
                 {
-                    bestDistance = distance;
-                    best = character;
+                    Vector3 offset = character.transform.position - _player.transform.position;
+                    offset.y = 0f;
+                    float dot = offset.sqrMagnitude > 0.0001f ? Vector3.Dot(forward, offset.normalized) : 1f;
+                    if (!DrainRules.IsInScan(distance, dot, range)) continue;
                 }
+                bestDistance = distance;
+                best = character;
             }
             return best;
         }
 
-        private bool IsCandidate(Character character, float range)
+        private bool IsCandidate(Character character, float range, out float distance)
         {
+            distance = float.MaxValue;
             if (character == null || character == _player || character.IsDead()) return false;
             if (!(character is Player) && !DonorRegistry.CanFeed(character)) return false;
             var view = character.GetComponent<ZNetView>();
             if (view == null || !view.IsValid()) return false;
-            return DrainTargeting.DistanceSquared(_player, character) <= range * range && InSight(character);
+            distance = DrainTargeting.DistanceSquared(_player, character);
+            return distance <= range * range && InSight(character);
         }
 
         private bool InSight(Character character) => !Physics.Linecast(_player.GetEyePoint(), character.GetCenterPoint(), SightMask);

@@ -204,15 +204,15 @@ namespace Vampirizm.Abilities
             float from = Mathf.Clamp(previous / _duration, BloodRageCombatRules.HitWindowStart(_phase), BloodRageCombatRules.HitWindowEnd(_phase));
             float to = Mathf.Clamp(elapsed / _duration, BloodRageCombatRules.HitWindowStart(_phase), BloodRageCombatRules.HitWindowEnd(_phase));
             int segments = Mathf.Max(1, Mathf.CeilToInt((to - from) / 0.035f));
-            int before = _hit.Count;
+            Vector3 lastCut = _direction;
             AttackHands(from, out Vector3 right, out Vector3 left);
             for (int i = 1; i <= segments; ++i)
             {
                 AttackHands(Mathf.Lerp(from, to, i / (float)segments), out Vector3 nextRight, out Vector3 nextLeft);
                 // Both native hands may strike in a dual-knives clip. The per-swing ledger still
                 // damages each target once, even when both claw volumes touch it.
-                Sweep(right, nextRight);
-                Sweep(left, nextLeft);
+                lastCut = Sweep(right, nextRight);
+                if (_phase != 2) Sweep(left, nextLeft);
                 right = nextRight; left = nextLeft;
             }
             // Character capsules need a forgiving waist-to-chest contact volume, as native melee
@@ -220,10 +220,7 @@ namespace Vampirizm.Abilities
             // and above low/quadruped bodies. Objects still require the actual claw sweep.
             Vector3 contact = _player.GetCenterPoint() + BloodRageMotion.Forward(_direction, _player.transform.forward) * 1f;
             DamageColliders(Physics.OverlapCapsule(contact - Vector3.up * 0.45f,
-                contact + Vector3.up * 0.25f, BloodRageCombatRules.CharacterContactRadius, CharacterMask, QueryTriggerInteraction.Ignore), true);
-            // Same impact beat as native melee: one freeze per update that reached a new mob or object,
-            // before any damage confirmation. The RPC reaches every peer, including this owner.
-            if (_hit.Count > before) _player.FreezeFrame(BloodRageCombatRules.HitStop);
+                contact + Vector3.up * 0.25f, BloodRageCombatRules.CharacterContactRadius, CharacterMask, QueryTriggerInteraction.Ignore), true, lastCut);
         }
 
         private void AttackHands(float progress, out Vector3 right, out Vector3 left)
@@ -241,15 +238,18 @@ namespace Vampirizm.Abilities
             _lunge.Freeze(duration);
         }
 
-        private void Sweep(Vector3 from, Vector3 end)
+        private Vector3 Sweep(Vector3 from, Vector3 end)
         {
             // Native hand samples (or procedural secondary curves) drive the gameplay capsules.
             Collider[] colliders = Physics.OverlapCapsule(BloodRageMotion.WorldPoint(_player, from, _direction),
                 BloodRageMotion.WorldPoint(_player, end, _direction), BloodRageCombatRules.ClawSweepRadius, HitMask, QueryTriggerInteraction.Ignore);
-            DamageColliders(colliders, false);
+            Vector3 cut = Quaternion.LookRotation(_direction) * (end - from);
+            cut = cut.sqrMagnitude > 0.000001f ? cut.normalized : _direction;
+            DamageColliders(colliders, false, cut);
+            return cut;
         }
 
-        private void DamageColliders(Collider[] colliders, bool charactersOnly)
+        private void DamageColliders(Collider[] colliders, bool charactersOnly, Vector3 cut)
         {
             Vector3 origin = _player.GetCenterPoint();
             Vector3 forward = BloodRageMotion.Forward(_direction, _player.transform.forward);
@@ -281,7 +281,7 @@ namespace Vampirizm.Abilities
                     var view = character.GetComponent<ZNetView>();
                     if (view == null || !view.IsValid()) continue;
                     _rewards.Expect(_sequence, view.GetZDO().m_uid.ToString(), view.GetZDO().GetOwner());
-                    BloodRageNetwork.RequestHit(character, _player, _session, _sequence, _phase, hit);
+                    BloodRageNetwork.RequestHit(character, _player, _session, _sequence, _phase, hit, cut);
                 }
                 else destructible.Damage(hit);
             }
@@ -329,6 +329,7 @@ namespace Vampirizm.Abilities
 
         private float PrimaryDuration(int phase)
         {
+            if (phase == 2) return BloodRageCombatRules.PrimaryClipDuration(phase);
             Animator animator = _player.GetComponentInChildren<Animator>();
             AnimationClip clip = BloodRageAnimation.FindSource(animator, phase);
             if (clip != null) return clip.length;
@@ -340,13 +341,15 @@ namespace Vampirizm.Abilities
             return BloodRageCombatRules.PrimaryClipDuration(phase);
         }
 
-        internal void Confirm(long sender, int session, int sequence, ZDOID target, bool donor, Vector3 point)
+        internal void Confirm(long sender, int session, int sequence, ZDOID target, bool donor, Vector3 point, Vector3 cut, bool heavy)
         {
             if (!_controller.BloodRage.Active) return;
             bool blood = _rewards.Confirm(session, sequence, target.ToString(), sender, Time.time, donor, out bool xp, out bool splash);
-            if (splash) BloodRageNetwork.PublishSplash(_player, point);
+            if (xp && _attacking && sequence == _sequence) _player.FreezeFrame(heavy ? BloodRageCombatRules.HeavyHitStop : BloodRageCombatRules.LightHitStop);
+            if (xp && heavy && GameCamera.instance != null) GameCamera.instance.AddShake(point, 7f, 0.8f, false);
+            if (splash) BloodRageNetwork.PublishSplash(_player, point, cut, heavy);
             if (blood) _controller.AddBlood(BloodRageCombatRules.Reward);
-            if (xp) EffectSpawner.Spawn("sfx_unarmed_hit", point, Quaternion.identity, 1f, true);
+            if (xp) EffectSpawner.Spawn(donor ? "sfx_weapons_blood_impact" : "sfx_unarmed_hit", point, Quaternion.identity, 1f, true);
             if (xp) _player.RaiseSkill(global::Skills.SkillType.Unarmed, _player.m_unarmedWeapon.m_itemData.m_shared.m_attack.m_raiseSkillAmount * 1.5f);
         }
 

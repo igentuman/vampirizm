@@ -26,7 +26,6 @@ namespace Vampirizm.Patches
                 secondaryAttackHold = false;
             }
             if (!controller.Drain.Active) return;
-            if (batForm) controller.BatForm.SetControls(Vector3.zero, false);
             movedir = Vector3.zero;
             attack = attackHold = false;
             block = blockHold = false;

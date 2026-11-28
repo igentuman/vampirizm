@@ -119,7 +119,7 @@ namespace Vampirizm.Building
                 _flash = true;
                 if (_motes != null && t - r.StrikeAt < .32f)
                 {
-                    BloodSplashEffect.PlayRage(target);
+                    BloodSplashEffect.PlayRitual(target);
                     EffectSpawner.SpawnLocalSound("sfx_perfectblock", target, .8f);
                 }
             }

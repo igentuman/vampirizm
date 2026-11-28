@@ -21,28 +21,38 @@ namespace Vampirizm.Abilities
 
         private readonly Player _player;
         private Character _target;
+        private bool _flying;
         private Vector3 _direction;
         private float _distance, _travelled, _elapsed, _until;
         internal bool Active { get; private set; }
 
         internal DrainApproach(Player player) => _player = player;
 
-        internal void Begin(Character target)
+        internal void Begin(Character target, bool flying)
         {
             End();
             if (_player.IsSwimming()) return;
             _direction = target.transform.position - _player.transform.position;
             _direction.y = 0f;
-            if (_direction.sqrMagnitude < 0.0001f) return;
-            _direction.Normalize();
-            LookDir(_player) = _direction;
-            _player.transform.rotation = Quaternion.LookRotation(_direction);
+            if (_direction.sqrMagnitude >= 0.0001f)
+            {
+                _direction.Normalize();
+                LookDir(_player) = _direction;
+                _player.transform.rotation = Quaternion.LookRotation(_direction);
+            }
+            else if (!flying) return;
 
-            Vector3 center = _player.GetCenterPoint();
-            Vector3 surface = DrainTargeting.ClosestPoint(target, center);
-            _distance = Mathf.Clamp(Vector3.Dot(surface - center, _direction) - _player.GetRadius() - Clearance,
-                0f, Plugin.Instance.Settings.BiteRange.Value);
+            if (flying)
+                _distance = Mathf.Clamp(DrainTargeting.Separation(_player, target).magnitude - Clearance, 0f, DrainRules.BatRange);
+            else
+            {
+                Vector3 center = _player.GetCenterPoint();
+                Vector3 surface = DrainTargeting.ClosestPoint(target, center);
+                _distance = Mathf.Clamp(Vector3.Dot(surface - center, _direction) - _player.GetRadius() - Clearance,
+                    0f, Plugin.Instance.Settings.BiteRange.Value);
+            }
             if (_distance <= 0.005f) return;
+            _flying = flying;
             _target = target;
             _travelled = _elapsed = 0f;
             _until = Time.time + DrainRules.ApproachDuration + 0.15f;
@@ -69,8 +79,22 @@ namespace Vampirizm.Abilities
             }
             _elapsed = Mathf.Min(_elapsed + dt, DrainRules.ApproachDuration);
             float wanted = Mathf.Max(0f, _distance * DrainRules.ApproachTravel(_elapsed) - _travelled);
-            Vector3 direction = _player.IsOnGround()
-                ? Vector3.ProjectOnPlane(_direction, GroundNormal(_player)).normalized : _direction;
+            Vector3 direction = _direction;
+            if (_flying)
+            {
+                Vector3 separation = DrainTargeting.Separation(_player, _target);
+                float remaining = Mathf.Max(0f, separation.magnitude - Clearance);
+                if (remaining <= 0.005f)
+                {
+                    Write(body, Vector3.zero, walkingVelocity);
+                    End();
+                    return;
+                }
+                direction = separation.normalized;
+                wanted = Mathf.Min(wanted, remaining);
+            }
+            else if (_player.IsOnGround())
+                direction = Vector3.ProjectOnPlane(_direction, GroundNormal(_player)).normalized;
             float distance = ClearDistance(body, capsule, direction, wanted);
             _travelled += distance;
             Write(body, direction * (distance / dt), walkingVelocity);
@@ -79,26 +103,27 @@ namespace Vampirizm.Abilities
 
         private float ClearDistance(Rigidbody body, CapsuleCollider capsule, Vector3 direction, float distance)
         {
+            bool useStepClearance = !_flying && _player.IsOnGround();
             Vector3 scale = capsule.transform.lossyScale;
             float fullRadius = capsule.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z));
             float radius = fullRadius * 0.95f;
             float half = Mathf.Max(0f, capsule.height * Mathf.Abs(scale.y) * 0.5f - fullRadius);
             Vector3 center = capsule.transform.TransformPoint(capsule.center);
             Vector3 top = center + Vector3.up * half;
-            Vector3 bottom = center - Vector3.up * (_player.IsOnGround() ? Mathf.Max(-half, half - StepHeight) : half);
+            Vector3 bottom = center - Vector3.up * (useStepClearance ? Mathf.Max(-half, half - StepHeight) : half);
             foreach (Collider other in Physics.OverlapCapsule(top, bottom, radius, Mask, QueryTriggerInteraction.Ignore))
             {
                 if (IsSelf(other, body)) continue;
                 if (Physics.ComputePenetration(capsule, capsule.transform.position, capsule.transform.rotation,
                     other, other.transform.position, other.transform.rotation, out Vector3 normal, out float depth) &&
-                    depth > 0.02f && Vector3.Dot(normal, direction) < -0.05f && normal.y < 0.5f)
+                    depth > 0.02f && Vector3.Dot(normal, direction) < -0.05f && (_flying || normal.y < 0.5f))
                     return 0f;
             }
             foreach (RaycastHit hit in Physics.CapsuleCastAll(top, bottom, radius, direction, distance + Clearance,
                 Mask, QueryTriggerInteraction.Ignore))
             {
                 if (IsSelf(hit.collider, body) || Vector3.Dot(hit.normal, direction) >= -0.01f ||
-                    (_player.IsOnGround() && hit.normal.y >= 0.5f)) continue;
+                    (useStepClearance && hit.normal.y >= 0.5f)) continue;
                 distance = Mathf.Min(distance, Mathf.Max(0f, hit.distance - Clearance));
             }
             return distance;
@@ -118,7 +143,8 @@ namespace Vampirizm.Abilities
             }
             before.x = step.x;
             before.z = step.z;
-            if (step.y > 0f) before.y = Mathf.Max(before.y, step.y);
+            if (_flying) before.y = step.y;
+            else if (step.y > 0f) before.y = Mathf.Max(before.y, step.y);
             body.linearVelocity = before;
         }
 

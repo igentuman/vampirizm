@@ -46,7 +46,7 @@ namespace Vampirizm.Abilities
         {
             // Knife JumpAttack translates the skeleton ahead of the capsule, then pulls it back.
             // The lunge already moves the rigidbody; never layer a visual leap over it.
-            if (phase == BloodRageCombatRules.Secondary || animator == null || animator.runtimeAnimatorController == null) return null;
+            if (phase == 2 || phase == BloodRageCombatRules.Secondary || animator == null || animator.runtimeAnimatorController == null) return null;
             string expected = BloodRageCombatRules.PrimaryClipName(phase);
             foreach (AnimationClip clip in animator.runtimeAnimatorController.animationClips)
                 if (clip.name == expected) return clip;
@@ -95,11 +95,11 @@ namespace Vampirizm.Abilities
             float t = (Time.time - _start) / _duration;
             if (t >= 1f || _player.IsDead() || _player.IsStaggering() || _player.InDodge()) { _active = false; StopTrails(); return; }
             bool secondary = _phase == BloodRageCombatRules.Secondary;
-            if (!_sounded && t >= BloodRageCombatRules.HitWindowStart(_phase))
+            if (!_sounded && t >= BloodRageCombatRules.TrailStart(_phase))
             {
                 _sounded = true;
                 // Each observer plays once, even when its body mesh is unavailable. Skip stale attacks.
-                if (t <= BloodRageCombatRules.HitWindowEnd(_phase))
+                if (t <= BloodRageCombatRules.TrailEnd(_phase))
                 {
                     Vector3 center = _player.GetCenterPoint();
                     if (secondary)
@@ -112,12 +112,10 @@ namespace Vampirizm.Abilities
                     else
                     {
                         EffectSpawner.SpawnLocalSound("sfx_sword_swing", center, _phase == 3 ? 1f : 0.85f);
-                        if (_phase == 3 && GameCamera.instance != null)
-                            GameCamera.instance.AddShake(center, 7f, 0.65f, false);
                     }
                 }
             }
-            if (_dashEffects && t >= BloodRageCombatRules.HitWindowEnd(_phase)) StopTrails();
+            if (_dashEffects && t >= BloodRageCombatRules.TrailEnd(_phase)) StopTrails();
             if (!EnsureRig()) { StopTrails(); return; }
             if (secondary) ApplySecondary(t);
             else ApplyPrimary(Mathf.Clamp01(t));
@@ -177,7 +175,7 @@ namespace Vampirizm.Abilities
             // Coil the whole body, then drive both shoulders down through the rake. Physics alone
             // supplies the hop/lunge: the pelvis stays inside the capsule and grounded soles stay planted.
             float sweep = BloodRageMotion.SecondarySweepProgress(t);
-            float recover = BloodRageCombatRules.HitWindowEnd(_phase);
+            float recover = BloodRageCombatRules.TrailEnd(_phase);
             float weight = Mathf.SmoothStep(0f, 1f, t / 0.12f) * (1f - Mathf.SmoothStep(0f, 1f, (t - recover) / (1f - recover)));
             Vector3 leftPlant = _leftFoot != null ? _leftFoot.position : Vector3.zero;
             Vector3 rightPlant = _rightFoot != null ? _rightFoot.position : Vector3.zero;
@@ -217,7 +215,7 @@ namespace Vampirizm.Abilities
         {
             float t = Progress;
             if (!Playing || rightClaws == null || leftClaws == null ||
-                t < BloodRageCombatRules.HitWindowStart(_phase) || t >= BloodRageCombatRules.HitWindowEnd(_phase) ||
+                t < BloodRageCombatRules.TrailStart(_phase) || t >= BloodRageCombatRules.TrailEnd(_phase) ||
                 SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
             {
                 if (_dashEffects) StopTrails();
@@ -261,7 +259,7 @@ namespace Vampirizm.Abilities
                 SamplePrimary(t, PrimaryWeight(t));
                 return;
             }
-            // Custom rigs without the native clips retain the previous procedural claw swing.
+            // The rising third slash and rigs without native clips use the authored claw curves.
             if (!_hasHandEntry) CaptureHandEntry();
             // The authored pose carries its own anticipation/recovery; this envelope only blends the layers
             // into locomotion at the very start and after the swing is spent.
@@ -331,7 +329,7 @@ namespace Vampirizm.Abilities
 
         private float PrimaryWeight(float t)
         {
-            float end = BloodRageCombatRules.HitWindowEnd(_phase);
+            float end = BloodRageCombatRules.TrailEnd(_phase);
             return Mathf.SmoothStep(0f, 1f, t / 0.06f) *
                 (1f - Mathf.SmoothStep(0f, 1f, (t - end) / (1f - end)));
         }

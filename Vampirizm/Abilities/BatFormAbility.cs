@@ -132,6 +132,15 @@ namespace Vampirizm.Abilities
         internal void FixedStep()
         {
             if (!_active) return;
+            Rigidbody body = Body(_player);
+            body.useGravity = false;
+            body.angularVelocity = Vector3.zero;
+            MaxAirAltitude(_player) = _player.transform.position.y;
+            if (_controller.Drain.Active)
+            {
+                body.linearVelocity = Vector3.zero;
+                return;
+            }
             var settings = Plugin.Instance.Settings;
             float speed = settings.BatFormSpeed.Value * (_sprint ? settings.BatSprintMultiplier.Value : 1f);
             Vector3 forward = GameCamera.instance != null ? GameCamera.instance.transform.forward : _player.GetLookDir();
@@ -141,11 +150,7 @@ namespace Vampirizm.Abilities
             Vector3 right = Vector3.Cross(Vector3.up, forward);
             Vector3 horizontal = (forward * _move.z + right * _move.x) * speed;
             float vertical = (_rise ? 1f : 0f) - (_descend ? 1f : 0f);
-            Rigidbody body = Body(_player);
-            body.useGravity = false;
             body.linearVelocity = new Vector3(horizontal.x, vertical * speed, horizontal.z);
-            body.angularVelocity = Vector3.zero;
-            MaxAirAltitude(_player) = _player.transform.position.y;
         }
 
         internal void End(bool effect)
@@ -155,6 +160,7 @@ namespace Vampirizm.Abilities
                 UpdateRemoteVisual();
                 return;
             }
+            _controller.Drain.End();
             _active = false;
             if (Plugin.Instance != null)
                 _readyAt = Time.time + Plugin.Instance.Settings.BatFormCooldown.Value;

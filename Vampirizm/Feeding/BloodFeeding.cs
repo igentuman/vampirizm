@@ -53,7 +53,7 @@ namespace Vampirizm.Feeding
         {
             VampireFood.Fill(player, item);
             float accepted = controller.AddBlood(blood);
-            float xp = DrainRules.Experience(accepted, Plugin.Instance.Settings.XpPerItemBlood.Value, true);
+            float xp = DrainRules.ItemExperience(accepted, blood, Plugin.Instance.Settings.XpPerItemBlood.Value);
             if (xp > 0f) player.RaiseSkill(VampirismSkill.Type, xp);
             player.m_consumeItemEffects.Create(player.transform.position, Quaternion.identity, null, 1f, -1, player.GetZDOID());
             player.GetZAnim().SetTrigger("eat");

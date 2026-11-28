@@ -24,7 +24,7 @@ namespace Vampirizm.Visuals
             if (material == null) return null;
             var root = new GameObject("BloodRageClawRibbons");
             var trail = root.AddComponent<BloodRageClawTrail>();
-            trail._width = heavy ? 0.024f : 0.018f;
+            trail._width = heavy ? 0.045f : 0.032f;
             trail._lastSample = Time.time;
             for (int i = 0; i < trail._lines.Length; i++)
             {
@@ -107,7 +107,7 @@ namespace Vampirizm.Visuals
                 LineRenderer line = _lines[claw];
                 line.positionCount = _count > 1 && claw < _clawCount ? _count : 0;
                 line.startColor = new Color(0.45f, 0.002f, 0.025f, 0f);
-                line.endColor = new Color(1f, 0.08f, 0.16f, 0.7f * fade);
+                line.endColor = new Color(1f, 0.08f, 0.16f, 0.9f * fade);
                 line.widthMultiplier = _width * fade;
                 if (_count < 2 || claw >= _clawCount) continue;
                 for (int i = 0; i < _count; i++) line.SetPosition(i, _points[claw, i] - transform.position);

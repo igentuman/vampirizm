@@ -94,6 +94,7 @@ namespace Vampirizm
             Jotunn.Managers.ItemManager.OnItemsRegistered -= AltarSettings.ResolvePrefabs;
             _harmony?.UnpatchSelf();
             Audio.SerpentSounds.Clear();
+            Audio.EmbeddedSounds.Clear();
             Creatures.SerpentHalloween.Clear();
             foreach (var controller in UnityEngine.Object.FindObjectsByType<Core.VampireController>(UnityEngine.FindObjectsSortMode.None))
             {
