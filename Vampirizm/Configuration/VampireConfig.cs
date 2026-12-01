@@ -13,6 +13,7 @@ namespace Vampirizm.Configuration
             "HareMeat:12, BjornMeat:18, AsksvinMeat:22, VoltureMeat:22, " +
             "Bloodbag:25, GiantBloodSack:35";
 
+        internal ConfigEntry<bool> BloodHuntsEnabled { get; }
         internal ConfigEntry<float> BaseCapacity { get; }
         internal ConfigEntry<float> CapacityPerLevel { get; }
         internal ConfigEntry<float> InitialBloodFraction { get; }
@@ -121,6 +122,9 @@ namespace Vampirizm.Configuration
 
         internal VampireConfig(ConfigFile config)
         {
+            BloodHuntsEnabled = config.Bind("Blood hunts", "Enabled", true,
+                new ConfigDescription("Allow the server to assign new blood hunts.", null,
+                    new ConfigurationManagerAttributes { IsAdminOnly = true }));
             BaseCapacity = Bind(config, "Base capacity", 100f, 1f, 10000f, "Blood capacity at skill level zero.");
             CapacityPerLevel = Bind(config, "Capacity per level", 2f, 0f, 1000f, "Additional blood capacity per skill level.");
             InitialBloodFraction = Bind(config, "Initial blood fraction", 0.25f, 0f, 1f, "Fraction of capacity granted once on conversion.");
@@ -165,9 +169,9 @@ namespace Vampirizm.Configuration
                 "Sunlight damage multiplier in the Mistlands. Combined with the weather multiplier. Zero disables burning.");
             AshlandsSunMultiplier = Weakness(config, "Ashlands sun multiplier", 0.5f, 0f, 10f,
                 "Sunlight damage multiplier in the Ashlands. Combined with the weather multiplier. Zero disables burning.");
-            SlimeItem = AdminString(config, "Weaknesses", "Slime item", "Ooze", "Prefab ID of the item applied as sun protection.");
+            SlimeItem = AdminString(config, "Weaknesses", "Slime item", "Ooze", "Prefab ID of the full-duration sun protection item. Guck always provides half the duration.");
             SlimeDuration = Weakness(config, "Slime duration", 600f, 600f, 7200f,
-                "Seconds of sun protection per application. Reapplying refreshes, never stacks. Any Wet effect removes it.");
+                "Seconds of sun protection per full-duration application. Guck lasts half as long. Apply again once the effect ends. Any Wet effect removes it.");
             SlimeEmote = AdminString(config, "Weaknesses", "Slime emote", "",
                 "Vanilla emote played when applying slime (for example: flex, cheer). Empty plays the eat animation.");
             SilverItems = AdminString(config, "Weaknesses", "Silver items", "SwordSilver, MaceSilver, KnifeSilver, ArrowSilver",

@@ -16,13 +16,14 @@ namespace Vampirizm.Persistence
 
         // Prefix retains forward-version protection. Numeric earned bonuses are never rebuilt from recipes.
         public static string Serialize(VampireState state) => "2|" + JsonConvert.SerializeObject(new Payload
-        { Vampire = state.IsVampire, Blood = state.Blood, Progression = state.Sacrifices });
+        { Vampire = state.IsVampire, Blood = state.Blood, Progression = state.Sacrifices, Essences = state.Essences.Save() });
 
         private sealed class Payload
         {
             [JsonProperty(Required = Required.Always)] public bool Vampire { get; set; }
             [JsonProperty(Required = Required.Always)] public float Blood { get; set; }
             [JsonProperty(Required = Required.Always)] public SacrificeProgression Progression { get; set; }
+            public Dictionary<string, int> Essences { get; set; }
         }
 
         public static SaveReadResult Read(IDictionary<string, string> data, out VampireState state)
@@ -41,7 +42,11 @@ namespace Vampirizm.Persistence
                     if (parts.Length != 2 || raw.Length > 16 * 1024 * 1024) return SaveReadResult.Invalid;
                     var payload = JsonConvert.DeserializeObject<Payload>(parts[1], new JsonSerializerSettings { MaxDepth = 32 });
                     if (payload == null || !BloodRules.IsFinite(payload.Blood) || payload.Progression == null || !payload.Progression.Validate()) return SaveReadResult.Invalid;
-                    state = new VampireState(payload.Vampire, payload.Blood) { Sacrifices = payload.Progression };
+                    state = new VampireState(payload.Vampire, payload.Blood)
+                    {
+                        Sacrifices = payload.Progression,
+                        Essences = BloodEssenceProgression.Read(payload.Essences)
+                    };
                     return SaveReadResult.Loaded;
                 }
                 catch (Exception ex) when (ex is JsonException || ex is ArgumentException || ex is OverflowException) { return SaveReadResult.Invalid; }

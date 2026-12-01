@@ -20,7 +20,7 @@ namespace Vampirizm.Networking
         {
             if (ZNet.instance == null || !ZNet.instance.IsServer() || ZoneSystem.instance == null) return;
             ZDO data = ZDOMan.instance.GetZDO(id);
-            if (data == null || data.GetOwner() != sender || data.GetPrefab() != "Serpent".GetStableHashCode() ||
+            if (data == null || Hunts.BloodHuntServer.IsTarget(data) || data.GetOwner() != sender || data.GetPrefab() != "Serpent".GetStableHashCode() ||
                 data.GetFloat(ZDOVars.s_health, 1f) <= 0f) return;
             if (ZoneSystem.instance.GetGlobalKey(SerpentHalloween.SpawnedKey, out string selected))
             {

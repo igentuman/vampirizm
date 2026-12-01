@@ -10,10 +10,14 @@ namespace Vampirizm.Effects
         internal static readonly int EffectHash = EffectName.GetStableHashCode();
         private static StatusEffect _template;
 
-        internal static bool IsSlimeItem(ItemDrop.ItemData item)
+        internal static float GetDuration(ItemDrop.ItemData item)
         {
             string id = BloodItemRegistry.PrefabId(item);
-            return id != null && Plugin.Instance != null && id == Plugin.Instance.Settings.SlimeItem.Value.Trim();
+            if (id == null || Plugin.Instance == null) return 0f;
+            var settings = Plugin.Instance.Settings;
+            float duration = Mathf.Max(600f, settings.SlimeDuration.Value);
+            if (id == "Guck") return duration * 0.5f;
+            return id == settings.SlimeItem.Value.Trim() ? duration : 0f;
         }
 
         internal static bool IsActive(Player player) => player.GetSEMan().HaveStatusEffect(EffectHash);
@@ -23,10 +27,16 @@ namespace Vampirizm.Effects
         internal static bool TryApply(Player player, Inventory inventory, ItemDrop.ItemData item)
         {
             var controller = player.GetComponent<VampireController>();
-            if (controller == null || !controller.IsActiveVampire || !IsSlimeItem(item)) return false;
+            float duration = GetDuration(item);
+            if (controller == null || !controller.IsActiveVampire || duration <= 0f) return false;
             if (!controller.CanChange)
             {
                 player.Message(MessageHud.MessageType.Center, "$vampirizm_unavailable");
+                return true;
+            }
+            if (IsActive(player))
+            {
+                player.Message(MessageHud.MessageType.Center, "$vampirizm_slime_already_active");
                 return true;
             }
             if (IsWet(player))
@@ -35,20 +45,10 @@ namespace Vampirizm.Effects
                 return true;
             }
             if (!inventory.RemoveOneItem(item)) return true;
-            float duration = Mathf.Max(600f, Plugin.Instance.Settings.SlimeDuration.Value);
-            SEMan seman = player.GetSEMan();
-            StatusEffect active = seman.GetStatusEffect(EffectHash);
-            if (active != null)
-            {
-                active.m_ttl = duration;
-                active.ResetTime();
-            }
-            else
-            {
-                StatusEffect template = Template(item);
-                template.m_ttl = duration;
-                seman.AddStatusEffect(template, resetTime: true);
-            }
+            StatusEffect template = Template();
+            template.m_icon = item.GetIcon();
+            template.m_ttl = duration;
+            player.GetSEMan().AddStatusEffect(template);
             string emote = Plugin.Instance.Settings.SlimeEmote.Value.Trim();
             if (emote.Length == 0 || !player.StartEmote(emote)) player.GetZAnim().SetTrigger("eat");
             player.Message(MessageHud.MessageType.Center, "$vampirizm_slime_applied");
@@ -66,7 +66,7 @@ namespace Vampirizm.Effects
 
         internal static void Remove(Player player) => player.GetSEMan().RemoveStatusEffect(EffectHash, quiet: true);
 
-        private static StatusEffect Template(ItemDrop.ItemData item)
+        private static StatusEffect Template()
         {
             if (_template == null)
             {
@@ -76,7 +76,6 @@ namespace Vampirizm.Effects
                 _template.m_tooltip = "$vampirizm_se_slime_tooltip";
                 _template.hideFlags = HideFlags.HideAndDontSave;
             }
-            if (_template.m_icon == null) _template.m_icon = item.GetIcon();
             return _template;
         }
     }

@@ -66,7 +66,7 @@ namespace Vampirizm.Building
             var view = player != null ? player.GetComponent<ZNetView>() : null;
             return view != null && view.IsValid() && view.GetZDO().GetOwner() == sender;
         }
-        private bool CanInteract(Player player)
+        internal bool CanInteract(Player player)
         {
             if (player == null || player.IsDead() || player.IsTeleporting() || !VampireNetwork.IsVampire(player)) return false;
             float range = Plugin.Instance.AltarSettings.Current.InteractionDistanceM;
@@ -91,6 +91,8 @@ namespace Vampirizm.Building
                 if (!s.Committed && s.Operation == null) text += "\n[<color=yellow>Shift + $KEY_Use</color>] " + Text("cancel");
             }
             else text += "\n" + Text("instructions");
+            if (Player.m_localPlayer != null && VampireNetwork.IsVampire(Player.m_localPlayer))
+                text += "\n[<color=yellow>$KEY_Use</color>] $vampirizm_hunt_open";
             return global::Localization.instance.Localize(text);
         }
         private static string ItemName(string id) => ObjectDB.instance?.GetItemPrefab(id)?.GetComponent<ItemDrop>()?.m_itemData.m_shared.m_name ?? id;
@@ -103,7 +105,9 @@ namespace Vampirizm.Building
                 Request("cancel", player, null, 0);
                 return true;
             }
-            player.Message(MessageHud.MessageType.Center, GetHoverText());
+            if (!alt && player == Player.m_localPlayer && CanInteract(player))
+                Hunts.BloodHuntMenu.Open(this);
+            else player.Message(MessageHud.MessageType.Center, GetHoverText());
             return true;
         }
         public bool UseItem(Humanoid user, ItemDrop.ItemData item)

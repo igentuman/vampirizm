@@ -13,7 +13,10 @@ namespace Vampirizm.Networking
         private const string SessionRpc = "Vampirizm_RageSession", AttackRpc = "Vampirizm_RageAttack",
             CancelRpc = "Vampirizm_RageCancel", HitRpc = "Vampirizm_RageHit", ResultRpc = "Vampirizm_RageResult", SplashRpc = "Vampirizm_RageCut";
         private static ZRoutedRpc _registered;
-        internal static double Now => ZNet.instance != null ? ZNet.instance.GetTime().Ticks / (double)TimeSpan.TicksPerSecond : 0d;
+        internal static double WorldTime => ZNet.instance != null ? ZNet.instance.GetTimeSeconds() : 0d;
+        // Use the world clock only to align a newly received attack with its sender.
+        // Hunt night holds can rewind that clock during a live session.
+        private static double LocalTime => Time.realtimeSinceStartupAsDouble;
 
         internal static void Register(Character character)
         {
@@ -31,7 +34,7 @@ namespace Vampirizm.Networking
             {
                 if (sender != view.GetZDO().GetOwner()) return;
                 int session = package.ReadInt();
-                state.Begin(session, Now);
+                state.Begin(session, LocalTime);
             });
             view.Register<ZPackage>(AttackRpc, (sender, package) =>
             {
@@ -42,21 +45,24 @@ namespace Vampirizm.Networking
                 Vector3 direction = package.ReadVector3();
                 if (float.IsNaN(direction.sqrMagnitude) || float.IsInfinity(direction.sqrMagnitude) || direction.sqrMagnitude < 0.5f) return;
                 direction.Normalize();
+                double worldTime = WorldTime, localTime = LocalTime;
+                double age = worldTime - started;
                 ZDO zdo = view.GetZDO();
                 if (session != state.Session && zdo.GetBool(VampireNetwork.BloodRageKey) && zdo.GetInt(SessionKey) == session)
                 {
                     double began = zdo.GetLong(SessionStartedKey) / (double)TimeSpan.TicksPerSecond;
-                    if (began <= Now && Now - began <= BloodRageRules.Duration) state.Begin(session, began);
+                    if (began <= worldTime && worldTime - began <= BloodRageRules.Duration)
+                        state.Begin(session, localTime - (worldTime - began));
                 }
-                if (!state.Attack(session, sequence, phase, duration, started, Now)) return;
+                if (!state.Attack(session, sequence, phase, duration, localTime - age, localTime)) return;
                 if (player != Player.m_localPlayer)
-                    player.GetComponent<VampireController>()?.BloodRage?.Combat.Observe(phase, duration, (float)Math.Max(0d, Now - started), direction);
+                    player.GetComponent<VampireController>()?.BloodRage?.Combat.Observe(phase, duration, (float)Math.Max(0d, age), direction);
             });
             view.Register<ZPackage>(CancelRpc, (sender, package) =>
             {
                 if (sender != view.GetZDO().GetOwner()) return;
                 int session = package.ReadInt(), sequence = package.ReadInt();
-                if (!state.Cancel(session, sequence, Now)) return;
+                if (!state.Cancel(session, sequence, LocalTime)) return;
                 if (player != Player.m_localPlayer) player.GetComponent<VampireController>()?.BloodRage?.Combat.Cancel();
             });
         }
@@ -125,12 +131,30 @@ namespace Vampirizm.Networking
             var attackerView = attacker != null ? attacker.GetComponent<ZNetView>() : null;
             var attackState = attacker != null ? attacker.GetComponent<BloodRagePeerState>()?.Ledger : null;
             if (attackerView == null || !attackerView.IsValid() || attackerView.GetZDO().GetOwner() != sender || attacker.IsDead() ||
-                !VampireNetwork.IsVampire(attacker) || attackState == null || !attackState.CanHit(session, sequence, phase, Now) ||
-                !BloodRageCombat.ValidTarget(attacker, victim)) return;
+                !VampireNetwork.IsVampire(attacker)) return;
+            double now = LocalTime;
+            if (attackState == null || !attackState.CanHit(session, sequence, phase, now))
+            {
+                LogHitRejection(sequence, phase, "attack session or hit window invalid");
+                return;
+            }
+            if (!BloodRageCombat.ValidTarget(attacker, victim))
+            {
+                LogHitRejection(sequence, phase, "target excluded by owner");
+                return;
+            }
             Vector3 origin = attacker.GetCenterPoint();
             Vector3 point = victim.GetCollider() != null ? victim.GetCollider().ClosestPoint(origin) : victim.GetCenterPoint();
-            if (Vector3.Distance(origin, point) > BloodRageCombatRules.Reach + 1.5f ||
-                BloodRageCombat.Obstructed(origin, point, victim.gameObject)) return;
+            if (Vector3.Distance(origin, point) > BloodRageCombatRules.Reach + 1.5f)
+            {
+                LogHitRejection(sequence, phase, "outside reach on target owner");
+                return;
+            }
+            if (BloodRageCombat.Obstructed(origin, point, victim.gameObject))
+            {
+                LogHitRejection(sequence, phase, "obstructed on target owner");
+                return;
+            }
             var hit = new HitData();
             hit.Deserialize(ref package);
             Vector3 cut = package.GetPos() < package.Size() ? package.ReadVector3() : attacker.transform.forward;
@@ -138,7 +162,7 @@ namespace Vampirizm.Networking
             cut = magnitude > 0.01f && magnitude < 2f ? cut.normalized : attacker.transform.forward;
             float damage = hit.m_damage.m_slash;
             if (float.IsNaN(damage) || float.IsInfinity(damage) || damage <= 0f || damage > 100000f ||
-                !victimState.AcceptVictim(attackerId.ToString(), session, sequence, Now)) return;
+                !victimState.AcceptVictim(attackerId.ToString(), session, sequence, now)) return;
             hit = new HitData { m_damage = new HitData.DamageTypes { m_slash = damage } };
             hit.SetAttacker(attacker);
             hit.m_ignorePVP = false;
@@ -157,12 +181,19 @@ namespace Vampirizm.Networking
             float health = victim.GetHealth();
             ZDOID victimId = view.GetZDO().m_uid;
             victim.Damage(hit);
-            if (victim.GetHealth() >= health) return;
+            if (victim.GetHealth() >= health)
+            {
+                LogHitRejection(sequence, phase, "damage did not reduce target health");
+                return;
+            }
             var reply = new ZPackage();
             reply.Write(session); reply.Write(sequence); reply.Write(victimId); reply.Write(donor); reply.Write(point);
             reply.Write(cut); reply.Write(phase >= 3);
             ZRoutedRpc.instance?.InvokeRoutedRPC(sender, ResultRpc, reply);
         }
+
+        private static void LogHitRejection(int sequence, int phase, string reason)
+            => Plugin.LogInfo($"[RageHit] sequence={sequence} phase={phase} hit reached target owner: {reason}");
     }
 
     internal sealed class BloodRagePeerState : MonoBehaviour

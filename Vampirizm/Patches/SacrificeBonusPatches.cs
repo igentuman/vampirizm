@@ -16,12 +16,21 @@ namespace Vampirizm.Patches
             => __result *= SacrificeBonusRules.Multiplier(LocalBonus(__instance, "run_speed_percent"));
         [HarmonyPostfix, HarmonyPatch(typeof(SEMan), nameof(SEMan.ApplyStatusEffectJumpMods))]
         private static void Jump(Character ___m_character, ref Vector3 jump)
-        { if (jump.y > 0) jump.y *= SacrificeBonusRules.JumpMultiplier(LocalBonus(___m_character, "jump_height_percent")); }
+        {
+            if (jump.y <= 0f) return;
+            jump.y *= SacrificeBonusRules.JumpMultiplier(LocalBonus(___m_character, "jump_height_percent"));
+            jump.y *= Mathf.Sqrt(1f + LocalEssenceBonus(___m_character, BloodEssenceKind.Ulv, 0.02f));
+        }
         [HarmonyPostfix, HarmonyPatch(typeof(SEMan), nameof(SEMan.ModifyTimedBlockBonus))]
         private static void Parry(Character ___m_character, ref float timedBlockBonus)
-            => timedBlockBonus *= SacrificeBonusRules.Multiplier(LocalBonus(___m_character, "parry_bonus_percent"));
+        {
+            timedBlockBonus *= SacrificeBonusRules.Multiplier(LocalBonus(___m_character, "parry_bonus_percent"));
+            timedBlockBonus *= 1f + LocalEssenceBonus(___m_character, BloodEssenceKind.Berserker, 0.01f);
+        }
         private static float LocalBonus(Character character, string stat)
             => character != null && character == Player.m_localPlayer ? character.GetComponent<VampireController>()?.Bonus(stat) ?? 0 : 0;
+        private static float LocalEssenceBonus(Character character, BloodEssenceKind kind, float perJar)
+            => character != null && character == Player.m_localPlayer ? VampireController.Local?.EssenceBonus(kind, perJar) ?? 0f : 0f;
 
         private struct SwimScope { internal Character Character; internal bool Pending; }
         [ThreadStatic] private static Character _swimming;
@@ -38,6 +47,7 @@ namespace Vampirizm.Patches
             if (_swimming != ___m_character || !_swimSpeedPending) return;
             _swimSpeedPending = false;
             speed *= SacrificeBonusRules.Multiplier(LocalBonus(___m_character, "swim_speed_percent"));
+            speed *= 1f + LocalEssenceBonus(___m_character, BloodEssenceKind.Serpent, 0.05f);
         }
 
         [HarmonyPrefix, HarmonyPatch(typeof(Character), nameof(Character.Damage))]

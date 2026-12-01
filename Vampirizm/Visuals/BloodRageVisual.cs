@@ -15,6 +15,7 @@ namespace Vampirizm.Visuals
     internal sealed class BloodRageVisual
     {
         private readonly Player _player;
+        private readonly BloodRageProportions _proportions;
         private readonly List<GameObject> _objects = new List<GameObject>();
         private readonly List<Mesh> _meshes = new List<Mesh>();
         private readonly List<Attachment> _attachments = new List<Attachment>();
@@ -77,7 +78,11 @@ namespace Vampirizm.Visuals
             internal bool HasApplied;
         }
 
-        internal BloodRageVisual(Player player) => _player = player;
+        internal BloodRageVisual(Player player)
+        {
+            _player = player;
+            _proportions = new BloodRageProportions(player);
+        }
 
         internal void Update(bool active, Action attackPose = null,
             Action<IReadOnlyList<Transform>, IReadOnlyList<Transform>> trailPose = null)
@@ -86,7 +91,12 @@ namespace Vampirizm.Visuals
             if (_failed || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) { trailPose?.Invoke(null, null); return; }
             var equipment = _player.GetComponent<VisEquipment>();
             var body = equipment != null ? equipment.m_bodyModel : null;
-            if (body == null || body.sharedMesh == null) { trailPose?.Invoke(null, null); return; }
+            if (body == null || body.sharedMesh == null)
+            {
+                _proportions.Restore();
+                trailPose?.Invoke(null, null);
+                return;
+            }
             try
             {
                 if (_body != body || _bodyMesh != body.sharedMesh)
@@ -106,6 +116,8 @@ namespace Vampirizm.Visuals
                 }
                 UpdateActivationPose(visible);
                 attackPose?.Invoke();
+                if (visible) _proportions.Apply();
+                else _proportions.Restore();
                 UpdateFingerPose(visible);
                 UpdateWings(visible);
                 UpdateAura(visible);
@@ -165,6 +177,7 @@ namespace Vampirizm.Visuals
 
         private void Build()
         {
+            _proportions.Bind(_body);
             if (_body.sharedMaterials.Length == 0) return;
             _ivory = SurfaceMaterial(_body.sharedMaterials[0], "BloodRageClaws", new Color(0.88f, 0.76f, 0.64f));
             _wing = SurfaceMaterial(_body.sharedMaterials[0], "BloodRageWings", new Color(0.16f, 0.012f, 0.025f));
@@ -719,6 +732,7 @@ namespace Vampirizm.Visuals
 
         private void Clear(bool resetActivation)
         {
+            _proportions.Clear();
             _rightTrailClaws = _leftTrailClaws = null;
             _aura = null;
             _rageLight = null;

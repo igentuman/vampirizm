@@ -1,6 +1,7 @@
 using System;
 using HarmonyLib;
 using Vampirizm.Combat;
+using Vampirizm.Core;
 using Vampirizm.Networking;
 using Vampirizm.Skills;
 
@@ -55,6 +56,9 @@ namespace Vampirizm.Patches
         private static void AfterModifyDamage(HitData hitData, Humanoid ___m_character, ItemDrop.ItemData ___m_weapon)
         {
             if (hitData == null || Plugin.Instance == null || !(___m_character is Player player)) return;
+            if (player == Player.m_localPlayer && VampireController.Local is VampireController controller &&
+                controller.IsActiveVampire && !controller.BloodRage.Active)
+                hitData.m_damage.Modify(controller.State.Essences.AttackDamage(false));
             if (___m_weapon == null || player.m_unarmedWeapon == null || ___m_weapon != player.m_unarmedWeapon.m_itemData) return;
             if (!VampireNetwork.IsVampire(player)) return;
             float factor = VampireDamageRules.UnarmedMultiplier(VampirismSkill.Level(player),

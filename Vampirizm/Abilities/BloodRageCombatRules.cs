@@ -148,7 +148,9 @@ namespace Vampirizm.Abilities
             if (_attacks.Count >= 64) return false;
             _sequence = sequence;
             _nextAttack = started + duration;
-            if (phase == BloodRageCombatRules.Secondary) _secondaryReady = started + BloodRageCombatRules.SecondaryCooldown;
+            if (phase == BloodRageCombatRules.Secondary)
+                _secondaryReady = started + BloodRageCombatRules.SecondaryCooldown *
+                    Math.Max(1f, duration / BloodRageCombatRules.SecondaryDuration);
             _attacks[sequence] = new Ticket { Phase = phase, Start = started, Duration = duration };
             return true;
         }

@@ -141,6 +141,8 @@ namespace Vampirizm.Networking
             float requestedDamage = batBite ? settings.BatBiteDamage.Value : settings.BiteDamage.Value;
             requestedDamage *= VampireDamageRules.DrainMultiplier(vampirismLevel, bloodMagicLevel);
             requestedDamage *= SacrificeBonusRules.Multiplier(VampireNetwork.Bonus(attackerZdo, "drain_damage_percent"));
+            requestedDamage *= 1f + BloodEssenceProgression.Bonus(VampireNetwork.EssenceCount(attackerZdo, BloodEssenceKind.Serpent),
+                0.05f, attackerZdo.GetBool(VampireNetwork.BloodRageKey));
             hit.m_damage.m_damage = DrainRules.DealtDamage(requestedDamage, before);
             hit.m_attacker = attacker;
             hit.m_hitType = HitData.HitType.PlayerHit;

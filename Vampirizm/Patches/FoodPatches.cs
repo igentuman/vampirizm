@@ -34,7 +34,7 @@ namespace Vampirizm.Patches
             if (RefuseVampireFood(player, item)) return false;
             bool rune = VampireRune.IsRune(item);
             bool blood = !rune && ActiveVampire(player) != null && BloodItemRegistry.IsBloodItem(item);
-            bool slime = !rune && !blood && ActiveVampire(player) != null && SlimeProtection.IsSlimeItem(item);
+            bool slime = !rune && !blood && ActiveVampire(player) != null && SlimeProtection.GetDuration(item) > 0f;
             if (!rune && !blood && !slime) return true;
             if (inventory == null) inventory = player.GetInventory();
             if (!inventory.ContainsItem(item)) return true;
@@ -120,6 +120,10 @@ namespace Vampirizm.Patches
         private static void AfterGetTotalFoodValue(Player __instance, ref float hp, ref float stamina, ref float eitr)
             => ActiveVampire(__instance)?.ApplyFoodValues(ref hp, ref stamina, ref eitr);
 
+        [HarmonyPostfix, HarmonyPriority(Priority.Last), HarmonyPatch(typeof(Player), "GetTotalFoodValue")]
+        private static void AfterGetTotalEitr(Player __instance, ref float eitr)
+            => eitr *= ActiveVampire(__instance)?.EssenceEitrMultiplier ?? 1f;
+
         [HarmonyPostfix, HarmonyPatch(typeof(Player), "UpdateFood")]
         private static void AfterUpdateFood(Player __instance, float dt, bool forceUpdate)
         {
@@ -141,6 +145,12 @@ namespace Vampirizm.Patches
              typeof(ItemDrop.ItemData), typeof(int), typeof(bool), typeof(float), typeof(int), typeof(bool))]
         private static void AfterGetTooltip(ItemDrop.ItemData item, ref string __result)
         {
+            if (BloodEssences.TryGetKind(item, out var kind) && VampireController.Local is VampireController controller &&
+                controller.IsActiveVampire)
+            {
+                __result += "\n" + global::Localization.instance.Localize("$vampirizm_essence_progress",
+                    controller.State.Essences.Count(kind).ToString(), BloodEssenceProgression.Limit.ToString());
+            }
             string extra = BloodFeeding.Tooltip(item);
             if (extra != null) __result += "\n" + extra;
         }

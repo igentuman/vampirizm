@@ -166,7 +166,7 @@ namespace Vampirizm.Creatures
             Initialize();
             if (!_view.IsValid() || !_view.IsOwner() || _character.IsDead() || _character.GetHealth() <= 0f) return;
             ZDO data = _view.GetZDO();
-            if (data.GetBool(SerpentHalloween.TransformedKey)) return;
+            if (Hunts.BloodHuntServer.IsTarget(data) || data.GetBool(SerpentHalloween.TransformedKey)) return;
             if (ZoneSystem.instance == null || ZRoutedRpc.instance == null) return;
             if (ZoneSystem.instance.GetGlobalKey(SerpentHalloween.SpawnedKey, out string selected) &&
                 selected != data.m_uid.ToString()) return;
@@ -180,7 +180,7 @@ namespace Vampirizm.Creatures
             Initialize();
             if (!_view.IsValid() || !_view.IsOwner() || _character.IsDead() || _character.GetHealth() <= 0f) return;
             ZDO data = _view.GetZDO();
-            if (data.GetBool(SerpentHalloween.TransformedKey)) return;
+            if (Hunts.BloodHuntServer.IsTarget(data) || data.GetBool(SerpentHalloween.TransformedKey)) return;
             float max = _character.GetMaxHealth();
             float health = _character.GetHealth();
             data.Set(SerpentHalloween.TransformedKey, true);

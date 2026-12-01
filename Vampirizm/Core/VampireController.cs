@@ -2,6 +2,7 @@ using UnityEngine;
 using Vampirizm.Abilities;
 using Vampirizm.Abilities.Orb;
 using Vampirizm.Controls;
+using Vampirizm.Creatures;
 using Vampirizm.Effects;
 using Vampirizm.Feeding;
 using Vampirizm.Networking;
@@ -13,6 +14,8 @@ namespace Vampirizm.Core
 {
     public sealed class VampireController : MonoBehaviour
     {
+        private const string ConversionKey = "become_vampire";
+
         private Player _player;
         private ZNetView _view;
         private bool _loaded;
@@ -21,6 +24,7 @@ namespace Vampirizm.Core
         private float _regenTimer;
         private readonly SunlightController _sun = new SunlightController();
         private readonly SilverContactController _silver = new SilverContactController();
+        private readonly UlvEncounters _ulvEncounters = new UlvEncounters();
         private VampireAppearance _appearance;
         internal VampireState State { get; private set; } = new VampireState();
         internal DrainAbility Drain { get; private set; }
@@ -36,6 +40,10 @@ namespace Vampirizm.Core
         internal float Level => VampirismSkill.Level(_player);
         internal float Capacity => Plugin.Instance.Settings.Capacity(Level) + Bonus("max_blood_flat");
         internal float Bonus(string stat) => IsActiveVampire ? State.Sacrifices.Bonus(stat) : 0f;
+        internal float EssenceBonus(BloodEssenceKind kind, float perJar)
+            => IsActiveVampire ? State.Essences.Bonus(kind, perJar, BloodRage.Active) : 0f;
+        internal float EssenceEitrMultiplier
+            => BloodRage.Active ? 1f : 1f + 0.01f * State.Essences.Count(BloodEssenceKind.Asksvin);
         internal bool SunExposed => IsActiveVampire && _sun.Exposed;
         internal static VampireController Local
             => Player.m_localPlayer != null ? Player.m_localPlayer.GetComponent<VampireController>() : null;
@@ -85,6 +93,10 @@ namespace Vampirizm.Core
             State = state;
             _preserveSave = result == SaveReadResult.Invalid || result == SaveReadResult.UnsupportedVersion;
             _loaded = true;
+            _ulvEncounters.Load(_player.m_customData);
+            // The custom save entry is first written on conversion and survives a cure.
+            if (_player == Player.m_localPlayer && (result == SaveReadResult.Loaded || result == SaveReadResult.Migrated))
+                RecordConversion();
             if (IsLocalOwner)
             {
                 VampireNetwork.SetBatForm(_view, false);
@@ -115,7 +127,11 @@ namespace Vampirizm.Core
             BatForm.Update(Time.deltaTime);
             Orb.Update();
             BloodRage.UpdateLocal();
-            if (IsActiveVampire && !Building.BloodAltarRitualEffect.Locked) ReadActions();
+            if (IsActiveVampire)
+            {
+                if (_player.HaveUniqueKey(ConversionKey)) _ulvEncounters.Update(_player, Time.deltaTime);
+                if (!Building.BloodAltarRitualEffect.Locked) ReadActions();
+            }
             _refreshTimer -= Time.unscaledDeltaTime;
             if (_refreshTimer > 0f) return;
             _refreshTimer = 1f;
@@ -146,7 +162,10 @@ namespace Vampirizm.Core
             if (!_loaded || _preserveSave || !IsLocalOwner || Plugin.Instance == null) return;
             if (State.IsVampire) State.Normalize(Capacity);
             if (State.IsVampire || _player.m_customData.ContainsKey(VampireSaveData.Key))
+            {
                 _player.m_customData[VampireSaveData.Key] = VampireSaveData.Serialize(State);
+                _ulvEncounters.Save(_player.m_customData);
+            }
             VampireNetwork.Publish(_view, State, State.IsVampire ? Level : 0f);
         }
 
@@ -157,7 +176,13 @@ namespace Vampirizm.Core
             State.Convert(Capacity, Plugin.Instance.Settings.InitialBloodFraction.Value);
             _player.ClearFood();
             SaveState();
+            RecordConversion();
             return true;
+        }
+
+        private void RecordConversion()
+        {
+            if (!_player.HaveUniqueKey(ConversionKey)) _player.AddUniqueKey(ConversionKey);
         }
 
         internal bool Cure()
@@ -251,6 +276,8 @@ namespace Vampirizm.Core
             hp += BloodRules.StatBonus(State.Blood, capacity, settings.HealthPerBlood.Value);
             stamina += BloodRules.StatBonus(State.Blood, capacity, settings.StaminaPerBlood.Value);
             eitr += settings.MaxEitr(Level) + Items.VampireFoods.EitrBonus(_player);
+            hp *= 1f + EssenceBonus(BloodEssenceKind.Moose, 0.02f);
+            stamina *= 1f + EssenceBonus(BloodEssenceKind.Berserker, 0.01f);
         }
 
         internal void ApplyEitrRegen()
@@ -261,6 +288,7 @@ namespace Vampirizm.Core
             if (regen <= 0f && (Items.VampireFoods.EitrBonus(_player) > 0f || Bonus("max_eitr_flat") > 0f)) regen = settings.EitrRegenBase.Value;
             regen *= 1f + Items.VampireFoods.EitrRegenBonus(_player);
             regen += Bonus("eitr_regen_flat");
+            regen *= EssenceEitrMultiplier;
             _player.m_eiterRegen = EitrRules.VanillaRegenBase(regen, _player.GetEitr(), _player.GetMaxEitr());
         }
 

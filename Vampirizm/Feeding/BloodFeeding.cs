@@ -82,9 +82,10 @@ namespace Vampirizm.Feeding
                         (eitrRegen * 100f).ToString("0", CultureInfo.InvariantCulture));
                 return text;
             }
-            if (Effects.SlimeProtection.IsSlimeItem(item))
+            float slimeDuration = Effects.SlimeProtection.GetDuration(item);
+            if (slimeDuration > 0f)
                 return global::Localization.instance.Localize("$vampirizm_tooltip_slime",
-                    Plugin.Instance.Settings.SlimeDuration.Value.ToString("0", CultureInfo.InvariantCulture));
+                    slimeDuration.ToString("0.#", CultureInfo.InvariantCulture));
             return BloodItemRegistry.IsForbiddenConsumable(item) ? global::Localization.instance.Localize("$vampirizm_tooltip_forbidden") : null;
         }
     }

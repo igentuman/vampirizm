@@ -1,11 +1,15 @@
 using HarmonyLib;
 using UnityEngine;
 using Vampirizm.Configuration;
+using Vampirizm.Core;
 
 namespace Vampirizm.Effects
 {
     internal sealed class SunlightController
     {
+        // The server sends its clock every two seconds, independently of SleepStop.
+        private const double WakeTimeSyncGraceSeconds = 3.0;
+
         private static readonly AccessTools.FieldRef<Player, bool> UnderRoof =
             AccessTools.FieldRefAccess<Player, bool>("m_underRoof");
 
@@ -19,7 +23,7 @@ namespace Vampirizm.Effects
         {
             var settings = Plugin.Instance.Settings;
             float intensity = Intensity(player, settings);
-            bool exposed = intensity > 0f && SunExposure.IsExposed(IsBurningDay(settings), IsSheltered(player), SlimeProtection.IsActive(player));
+            bool exposed = intensity > 0f && SunExposure.IsExposed(IsBurningDay(player, settings), IsSheltered(player), SlimeProtection.IsActive(player));
             switch (_exposure.Update(exposed, dt, settings.SunWarning.Value, settings.SunInterval.Value))
             {
                 case SunEvent.Warning:
@@ -27,6 +31,7 @@ namespace Vampirizm.Effects
                     break;
                 case SunEvent.Damage:
                     float damage = intensity * SunExposure.TickDamage(settings.SunDamage.Value, settings.SunDamageFraction.Value, player.GetMaxHealth());
+                    damage *= 1f - (VampireController.Local?.EssenceBonus(BloodEssenceKind.Ulv, 0.02f) ?? 0f);
                     if (damage <= 0f) break;
                     var hit = new HitData();
                     hit.m_damage.m_damage = damage;
@@ -40,11 +45,24 @@ namespace Vampirizm.Effects
 
         internal void Reset() => _exposure.Reset();
 
-        private static bool IsBurningDay(VampireConfig settings)
+        private static bool IsBurningDay(Player player, VampireConfig settings)
         {
             EnvMan env = EnvMan.instance;
-            return EnvMan.IsDay() && env != null
-                && !SunExposure.IsTwilight(env.GetDayFraction(), settings.SunTwilight.Value, env.m_dayLengthSec);
+            if (env == null || !EnvMan.IsDay()) return false;
+            float dayFraction = env.GetDayFraction();
+            ZNet network = ZNet.instance;
+            if (network != null)
+            {
+                // Daylight uses a smoothed clock that can lag behind the sleep skip.
+                double now = network.GetTimeSeconds();
+                if (SleepRules.HasReachedDusk(now, env.m_dayLengthSec)) return false;
+                if (!network.IsServer() && SleepRules.IsDuskWake(dayFraction))
+                {
+                    double elapsedSinceWake = now - player.m_wakeupTime;
+                    if (elapsedSinceWake >= 0 && elapsedSinceWake < WakeTimeSyncGraceSeconds) return false;
+                }
+            }
+            return !SunExposure.IsTwilight(dayFraction, settings.SunTwilight.Value, env.m_dayLengthSec);
         }
 
         private static float Intensity(Player player, VampireConfig settings)

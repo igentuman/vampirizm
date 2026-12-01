@@ -39,6 +39,7 @@ namespace Vampirizm.Patches
         [HarmonyPrefix, HarmonyPatch(typeof(Game), "UpdateSleeping")]
         private static bool BeforeUpdateSleeping(Game __instance)
         {
+            if (Hunts.BloodHuntServer.HoldsNight) return false;
             if (ZNet.instance == null || !ZNet.instance.IsServer() || GameSleeping(__instance)) return true;
             EnvMan env = EnvMan.instance;
             if (env == null || env.IsTimeSkipping() || !SleepRules.IsDaySleep(env.GetDayFraction())) return true;

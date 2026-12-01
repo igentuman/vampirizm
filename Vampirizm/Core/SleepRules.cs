@@ -12,11 +12,17 @@ namespace Vampirizm.Core
             => dayFraction >= MorningFraction && dayFraction < NightFraction;
         public static bool IsDuskWake(float dayFraction) => dayFraction >= 0.5f;
 
+        public static bool HasReachedDusk(double now, double dayLength)
+            => dayLength > 0 && now >= DuskTimeOfDay(now, dayLength);
+
         public static double DuskTime(double now, double dayLength)
         {
             if (!(dayLength > 0) || double.IsNaN(now) || double.IsInfinity(now)) return now;
-            double dusk = (Math.Floor(now / dayLength) + DuskFraction) * dayLength;
+            double dusk = DuskTimeOfDay(now, dayLength);
             return dusk > now ? dusk : dusk + dayLength;
         }
+
+        private static double DuskTimeOfDay(double now, double dayLength)
+            => (Math.Floor(now / dayLength) + DuskFraction) * dayLength;
     }
 }

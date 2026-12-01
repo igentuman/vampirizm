@@ -15,7 +15,7 @@ namespace Vampirizm.Abilities
         private bool _active, _airUsed, _primary, _hopPending, _dashing;
         private Character _target;
         private Vector3 _direction;
-        private float _remaining, _until, _started, _speed, _frozenUntil, _stepDistance, _stepTravelled, _stepDuration;
+        private float _remaining, _until, _started, _speed, _attackSpeed, _frozenUntil, _stepDistance, _stepTravelled, _stepDuration;
         private int _stepPhase, _stepFrames;
         private string _blockedBy;
         private Vector3 _stepOrigin;
@@ -36,7 +36,7 @@ namespace Vampirizm.Abilities
             _until = _started + duration * BloodRageStrikeRules.Settle;
             _active = true;
         }
-        internal void Begin(Vector3 aim, Character target)
+        internal void Begin(Vector3 aim, Character target, float attackSpeed)
         {
             bool grounded = _player.IsOnGround();
             if (!grounded && _airUsed) return;
@@ -46,7 +46,8 @@ namespace Vampirizm.Abilities
             _direction = BloodRageMotion.Forward(aim, _player.transform.forward);
             if (_direction.sqrMagnitude < 0.001f) return;
             _started = Time.time;
-            _until = _started + BloodRageCombatRules.SecondaryDashAt + BloodRageCombatRules.LungeDuration;
+            _attackSpeed = attackSpeed;
+            _until = _started + (BloodRageCombatRules.SecondaryDashAt + BloodRageCombatRules.LungeDuration) / attackSpeed;
             _target = target;
             _hopPending = grounded;
             _dashing = false;
@@ -63,7 +64,7 @@ namespace Vampirizm.Abilities
                 : target != null ? target.GetCenterPoint() : _player.GetCenterPoint() + _direction;
             _remaining = target != null ? Mathf.Clamp(Vector3.Dot(surface - _player.GetCenterPoint(), _direction)
                 - _player.GetRadius() - 0.1f, 0f, BloodRageCombatRules.LungeDistance) : BloodRageCombatRules.LungeDistance;
-            _speed = BloodRageCombatRules.LungeDistance / BloodRageCombatRules.LungeDuration;
+            _speed = BloodRageCombatRules.LungeDistance / BloodRageCombatRules.LungeDuration * _attackSpeed;
         }
         internal void Freeze(float duration)
         {
@@ -85,7 +86,7 @@ namespace Vampirizm.Abilities
             Rigidbody body = Body(_player);
             if (body == null) { End(); return; }
             if (Frozen(dt)) { body.linearVelocity = Vector3.up * body.linearVelocity.y; return; }
-            float elapsed = Time.time - _started;
+            float elapsed = (Time.time - _started) * _attackSpeed;
             if (_hopPending && elapsed >= BloodRageCombatRules.SecondaryHopAt)
             {
                 _hopPending = false;

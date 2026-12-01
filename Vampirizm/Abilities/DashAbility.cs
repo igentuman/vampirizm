@@ -20,6 +20,7 @@ namespace Vampirizm.Abilities
         private static readonly int ObstacleMask = LayerMask.GetMask("Default", "static_solid", "Default_small", "piece",
             "terrain", "blocker", "vehicle", "character", "character_net", "character_noenv");
         private static readonly RaycastHit[] Hits = new RaycastHit[32];
+        private static readonly Collider[] Overlaps = new Collider[32];
         private static readonly AccessTools.FieldRef<Character, Rigidbody> Body =
             AccessTools.FieldRefAccess<Character, Rigidbody>("m_body");
         private static readonly System.Action<Player, bool> SetCrouch =
@@ -44,6 +45,7 @@ namespace Vampirizm.Abilities
 
         internal bool Active => _active;
         internal bool OnCooldown => Time.time < _readyAt;
+        internal float LastEndedAt { get; private set; } = float.NegativeInfinity;
 
         internal void TryStart()
         {
@@ -126,7 +128,7 @@ namespace Vampirizm.Abilities
         {
             target = _player.transform.position;
             CapsuleCollider capsule = _player.GetCollider();
-            if (capsule == null) return 0f;
+            if (capsule == null || MovesIntoOverlap(capsule, direction)) return 0f;
             float feetOffset = capsule.bounds.min.y - target.y;
             float travelled = 0f;
             while (travelled < distance)
@@ -143,7 +145,7 @@ namespace Vampirizm.Abilities
                 for (int i = 0; i < count; i++)
                 {
                     RaycastHit hit = Hits[i];
-                    if (IsSelf(hit) || hit.distance >= nearest) continue;
+                    if (IsSelf(hit.collider) || hit.distance >= nearest) continue;
                     ground = hit;
                     nearest = hit.distance;
                 }
@@ -163,6 +165,7 @@ namespace Vampirizm.Abilities
         {
             if (!_active) return;
             _active = false;
+            LastEndedAt = Time.time;
             DashTrailEffect.Stop(_trail);
             _trail = null;
             if (_player == null) return;
@@ -210,7 +213,7 @@ namespace Vampirizm.Abilities
             for (int i = 0; i < count; i++)
             {
                 RaycastHit hit = Hits[i];
-                if (IsSelf(hit))
+                if (IsSelf(hit.collider))
                     continue;
                 if (hit.distance <= 0f || hit.normal.y >= WalkableNormalY) continue;
                 if (hit.distance < nearest) nearest = hit.distance;
@@ -218,9 +221,34 @@ namespace Vampirizm.Abilities
             return nearest;
         }
 
-        private bool IsSelf(RaycastHit hit)
-            => hit.collider == null || hit.collider.attachedRigidbody == Body(_player) ||
-               hit.collider.transform.IsChildOf(_player.transform);
+        private bool MovesIntoOverlap(CapsuleCollider capsule, Vector3 direction)
+        {
+            Transform transform = capsule.transform;
+            Vector3 scale = transform.lossyScale;
+            float radius = capsule.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z));
+            float half = Mathf.Max(0f, capsule.height * Mathf.Abs(scale.y) * 0.5f - radius);
+            Vector3 center = transform.TransformPoint(capsule.center);
+            Vector3 axis = transform.up * half;
+            int count = Physics.OverlapCapsuleNonAlloc(center - axis, center + axis, radius, Overlaps,
+                ObstacleMask, QueryTriggerInteraction.Ignore);
+            if (count == Overlaps.Length) return true;
+            for (int i = 0; i < count; ++i)
+            {
+                Collider other = Overlaps[i];
+                if (IsSelf(other)) continue;
+                // A moving obstacle can already overlap the player at the start of this tick.
+                // Only block movement that pushes deeper into it, so a retreat is still possible.
+                if (Physics.ComputePenetration(capsule, transform.position, transform.rotation,
+                    other, other.transform.position, other.transform.rotation, out Vector3 normal, out float depth) &&
+                    depth > GroundSkin && normal.y < WalkableNormalY && Vector3.Dot(normal, direction) < -0.05f)
+                    return true;
+            }
+            return false;
+        }
+
+        private bool IsSelf(Collider collider)
+            => collider == null || collider.attachedRigidbody == Body(_player) ||
+               collider.transform.IsChildOf(_player.transform);
 
         private static string Message(AbilityBlock block, float level)
         {

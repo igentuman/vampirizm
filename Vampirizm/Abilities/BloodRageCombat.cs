@@ -29,6 +29,8 @@ namespace Vampirizm.Abilities
         private bool _warnedDuration;
         private bool _attacking, _buffered, _heldPrimary, _heldSecondary;
         private bool _inputAllowed = true;
+        private bool _requestedCharacterHit;
+        private string _contactRejection;
         private Vector3 _direction;
         private HitData _damage;
         internal bool Busy => _attacking;
@@ -111,13 +113,16 @@ namespace Vampirizm.Abilities
             _player.UseStamina(stamina);
             _controller.Invisibility.End();
             _phase = secondary ? BloodRageCombatRules.Secondary : BloodRageCombatRules.NextPhase(_phase, Time.time - _finishedAt);
-            _duration = BloodRageCombatRules.Duration(_phase, _primaryDurations[Mathf.Min(_phase, 3)]);
+            float speed = _controller.State.Essences.AttackSpeed(true);
+            _duration = BloodRageCombatRules.Duration(_phase, _primaryDurations[Mathf.Min(_phase, 3)]) / speed;
             _hitStop.Clear();
             _start = Time.time;
             _previous = -1f;
             _attacking = true;
             _buffered = false;
             _hit.Clear();
+            _requestedCharacterHit = false;
+            _contactRejection = "no character collider in sweep";
             ++_sequence;
             _rewards.Open(_sequence, Time.time);
             _direction = BloodRageMotion.Forward(_player.GetLookDir(), _player.transform.forward);
@@ -129,11 +134,11 @@ namespace Vampirizm.Abilities
             _damage = MakeHit(fist, secondary);
             if (secondary)
             {
-                _secondaryReady = Time.time + BloodRageCombatRules.SecondaryCooldown;
-                _lunge.Begin(_direction, target);
+                _secondaryReady = Time.time + BloodRageCombatRules.SecondaryCooldown / speed;
+                _lunge.Begin(_direction, target, speed);
             }
             else _lunge.BeginStep(_direction, _phase, _duration);
-            double started = BloodRageNetwork.Now;
+            double started = BloodRageNetwork.WorldTime;
             BloodRageNetwork.PublishAttack(_player, _session, _sequence, _phase, _duration, started, _direction);
             _animation.Start(_phase, _duration, Time.time, _direction);
             _player.AddNoise(10f);
@@ -173,7 +178,7 @@ namespace Vampirizm.Abilities
             _player.GetSEMan().ModifyAttack(global::Skills.SkillType.Unarmed, ref hit);
             float damage = BloodRageCombatRules.Damage(hit.GetTotalDamage(), secondary,
                 VampirismSkill.Level(_player), _player.GetSkillLevel(global::Skills.SkillType.BloodMagic));
-            hit.m_damage = new HitData.DamageTypes { m_slash = damage };
+            hit.m_damage = new HitData.DamageTypes { m_slash = damage * _controller.State.Essences.AttackDamage(true) };
             hit.m_pushForce = fist.m_shared.m_attackForce * skill * attack.m_forceMultiplier;
             return hit;
         }
@@ -183,7 +188,11 @@ namespace Vampirizm.Abilities
             _lunge.UpdateGrounded();
             if (!_attacking) return;
             if (_player.IsKnockedBack() || _player.IsStaggering() || _player.InDodge() || _player.IsAttached() || _player.IsSwimming() || _player.IsDead())
-            { Cancel(); return; }
+            {
+                ReportMiss("attack interrupted");
+                Cancel();
+                return;
+            }
             // Hit windows and the end of the commitment pause with the frozen pose.
             _start += _hitStop.Advance(Time.time);
             float elapsed = Time.time - _start;
@@ -191,12 +200,21 @@ namespace Vampirizm.Abilities
             if (BloodRageCombatRules.InHitWindow(_previous, elapsed, _duration, _phase)) Hit(_previous, elapsed);
             _previous = elapsed;
             if (elapsed < _duration) return;
+            ReportMiss(_contactRejection);
             _attacking = false;
             _finishedAt = Time.time;
             bool again = _buffered || _heldPrimary;
             _buffered = false;
             if (_heldSecondary) TryStart(true);
             else if (again) TryStart(false);
+        }
+
+        private void ReportMiss(string reason)
+        {
+            if (_requestedCharacterHit) return;
+            float sinceDash = Time.time - _controller.Dash.LastEndedAt;
+            string dashAge = float.IsPositiveInfinity(sinceDash) ? "none" : $"{sinceDash:0.00}s";
+            Plugin.LogInfo($"[RageHit] sequence={_sequence} phase={_phase} grounded={_player.IsOnGround()} sinceDash={dashAge} no hit sent: {reason}");
         }
 
         private void Hit(float previous, float elapsed)
@@ -262,15 +280,27 @@ namespace Vampirizm.Abilities
                 if (destructible == null) continue;
                 Character character = root.GetComponent<Character>();
                 if (charactersOnly && character == null) continue;
-                if (character != null && !ValidTarget(_player, character)) continue;
+                if (character != null && !ValidTarget(_player, character))
+                {
+                    _contactRejection = "target excluded";
+                    continue;
+                }
                 Vector3 point = collider.ClosestPoint(origin);
                 Vector3 to = point - origin;
                 // A closest surface point can be below or beside us even when an animal's body
                 // is straight ahead. Test facing against its centre in the horizontal attack frame.
                 Vector3 facing = (character != null ? character.GetCenterPoint() : point) - origin;
                 if (to.sqrMagnitude > BloodRageCombatRules.Reach * BloodRageCombatRules.Reach ||
-                    !BloodRageCombatRules.InForwardArc(Vector3.Dot(facing, forward), Vector3.Dot(facing, right)) ||
-                    Obstructed(origin, point, root)) continue;
+                    !BloodRageCombatRules.InForwardArc(Vector3.Dot(facing, forward), Vector3.Dot(facing, right)))
+                {
+                    if (character != null) _contactRejection = "outside reach or forward arc";
+                    continue;
+                }
+                if (Obstructed(origin, point, root))
+                {
+                    if (character != null) _contactRejection = "obstructed at contact";
+                    continue;
+                }
                 _hit.Add(root);
                 HitData hit = _damage.Clone();
                 hit.m_point = point;
@@ -279,7 +309,12 @@ namespace Vampirizm.Abilities
                 if (character != null)
                 {
                     var view = character.GetComponent<ZNetView>();
-                    if (view == null || !view.IsValid()) continue;
+                    if (view == null || !view.IsValid())
+                    {
+                        _contactRejection = "target view unavailable";
+                        continue;
+                    }
+                    _requestedCharacterHit = true;
                     _rewards.Expect(_sequence, view.GetZDO().m_uid.ToString(), view.GetZDO().GetOwner());
                     BloodRageNetwork.RequestHit(character, _player, _session, _sequence, _phase, hit, cut);
                 }

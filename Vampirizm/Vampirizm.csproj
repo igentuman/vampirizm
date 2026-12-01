@@ -56,6 +56,7 @@
         <EmbeddedResource Include="Assets/vampire_rune.png" LogicalName="Vampirizm.Assets.vampire_rune.png" />
         <EmbeddedResource Include="Assets/bloody_stew.png" LogicalName="Vampirizm.Assets.bloody_stew.png" />
         <EmbeddedResource Include="Assets/bloody_wine.png" LogicalName="Vampirizm.Assets.bloody_wine.png" />
+        <EmbeddedResource Include="Assets/blood_essence_*.png" LogicalName="Vampirizm.Assets.%(Filename)%(Extension)" />
         <EmbeddedResource Include="Assets/crimson_jerky.png" LogicalName="Vampirizm.Assets.crimson_jerky.png" />
         <EmbeddedResource Include="Assets/hunters_tartare.png" LogicalName="Vampirizm.Assets.hunters_tartare.png" />
         <EmbeddedResource Include="Assets/black_blood_pudding.png" LogicalName="Vampirizm.Assets.black_blood_pudding.png" />

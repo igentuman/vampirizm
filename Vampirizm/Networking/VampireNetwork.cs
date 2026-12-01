@@ -6,6 +6,9 @@ namespace Vampirizm.Networking
     internal static class VampireNetwork
     {
         private const string BonusPrefix = "com.igentuman.vampirizm.sacrifice.";
+        private const string EssencePrefix = "com.igentuman.vampirizm.essence.";
+        private static readonly int[] EssenceHashes =
+            System.Array.ConvertAll(BloodEssenceProgression.Kinds, kind => (EssencePrefix + kind).GetStableHashCode());
         internal const string BloodRageKey = "com.igentuman.vampirizm.bloodrage";
         internal const string VampireKey = "com.igentuman.vampirizm.vampire";
         internal const string BloodKey = "com.igentuman.vampirizm.blood";
@@ -78,10 +81,27 @@ namespace Vampirizm.Networking
                 float bonus = state.IsVampire ? state.Sacrifices.Bonus(stat) : 0;
                 if (zdo.GetFloat(BonusPrefix + stat) != bonus) zdo.Set(BonusPrefix + stat, bonus);
             }
+            foreach (var kind in BloodEssenceProgression.Kinds)
+            {
+                int key = EssenceHashes[(int)kind];
+                int count = state.IsVampire ? state.Essences.Count(kind) : 0;
+                if (zdo.GetInt(key) != count) zdo.Set(key, count);
+            }
             if (zdo.GetBool(VampireKey) != state.IsVampire) zdo.Set(VampireKey, state.IsVampire);
             if (zdo.GetFloat(BloodKey) != state.Blood) zdo.Set(BloodKey, state.Blood);
             if (zdo.GetFloat(LevelKey) != level) zdo.Set(LevelKey, level);
         }
+
+        internal static int EssenceCount(Player player, BloodEssenceKind kind)
+        {
+            if (player == Player.m_localPlayer && VampireController.Local is VampireController controller)
+                return controller.IsActiveVampire ? controller.State.Essences.Count(kind) : 0;
+            return EssenceCount(player.GetComponent<ZNetView>()?.GetZDO(), kind);
+        }
+
+        internal static int EssenceCount(ZDO zdo, BloodEssenceKind kind)
+            => zdo != null && zdo.GetBool(VampireKey)
+                ? BloodEssenceProgression.ClampCount(zdo.GetInt(EssenceHashes[(int)kind])) : 0;
 
         internal static bool IsVampire(Player player)
         {

@@ -5,6 +5,7 @@ namespace Vampirizm.Core
         public bool IsVampire { get; private set; }
         public float Blood { get; private set; }
         public SacrificeProgression Sacrifices { get; internal set; } = new SacrificeProgression();
+        internal BloodEssenceProgression Essences { get; set; } = new BloodEssenceProgression();
 
         public VampireState(bool isVampire = false, float blood = 0f)
         {
