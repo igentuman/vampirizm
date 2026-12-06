@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0
+
+- Project refactored
+- Fixed issue when mobs are not attacking vampuire
+- Introduced trohpy stands
+
 ## 0.9.0
 
 - Added Heart of Darkness - analog of campfire for vampires

@@ -22,7 +22,7 @@ namespace Vampirizm
     {
         public const string PluginGuid = "com.igentuman.vampirizm";
         public const string PluginName = "Vampirizm";
-        public const string PluginVersion = "0.9.0";
+        public const string PluginVersion = "1.0.0";
         internal static Plugin Instance { get; private set; }
         internal VampireConfig Settings { get; private set; }
         internal BloodAltarConfigurationService AltarSettings { get; private set; }
@@ -51,6 +51,7 @@ namespace Vampirizm
             VampireOrb.Register();
             Building.Coffins.Register();
             Building.HeartOfDarkness.Register();
+            Building.TrophyStand.Register();
             Building.BloodAltar.Register();
             Hunts.BloodHuntServer.RegisterPrefab();
             Hunts.BloodHuntClient.RegisterLocalization();

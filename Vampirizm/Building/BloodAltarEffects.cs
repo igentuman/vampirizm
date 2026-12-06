@@ -162,7 +162,7 @@ namespace Vampirizm.Building
             velocity.z = new ParticleSystem.MinMaxCurve(-sideways, sideways);
         }
 
-        private static void SetFadeAndGrowth(ParticleSystem particles, float endSize)
+        internal static void SetFadeAndGrowth(ParticleSystem particles, float endSize)
         {
             var gradient = new Gradient();
             gradient.SetKeys(
