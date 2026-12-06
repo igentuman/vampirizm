@@ -481,6 +481,24 @@ Item and creature lists are comma-separated, case-sensitive Valheim prefab IDs.
 
 ## Development
 
+### Conversion API
+
+Reference `Vampirizm.dll` and declare a BepInEx dependency on `Vampirizm.Plugin.PluginGuid` (`com.igentuman.vampirizm`). Call the API on Unity's main thread after the local character has loaded.
+
+```csharp
+using Vampirizm;
+
+// To turn the local player into a vampire:
+bool converted = VampireApi.TryConvertToVampire(Player.m_localPlayer);
+
+// To turn the local vampire back into a regular player:
+bool cured = VampireApi.TryCure(Player.m_localPlayer);
+```
+
+Each method returns `true` only when it changes the player's state. Both return `false` for a null or remote player, an unavailable local character, or a player already in the requested state. In multiplayer, call the API on the client that owns the character.
+
+Direct conversion grants starting blood and clears current food, with no rune or bite requirements. Conversion is blocked during a Blood Altar ritual. A successful cure cancels any active altar ritual, ends vampire abilities and resets blood while retaining Vampirism skill and permanent progression. Both operations update character save data and publish the new state to other clients.
+
 ### Environment
 
 - **.NET SDK 8** (`global.json`). The plugin targets `net462` and uses C# 8.
