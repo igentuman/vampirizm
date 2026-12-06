@@ -70,6 +70,7 @@ namespace Vampirizm.Patches
             var hydra = __instance.GetComponent<SerpentHydra>();
             if (hydra == null) return true;
             __state = __instance.GetCurrentWeapon();
+            Audio.SerpentSounds.ApplyTaunt(__instance, __state);
             if (hydra.CanBreathe(__state)) return true;
             __result = false;
             return false;

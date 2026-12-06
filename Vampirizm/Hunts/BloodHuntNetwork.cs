@@ -7,12 +7,12 @@ namespace Vampirizm.Hunts
 {
     internal static class BloodHuntNetwork
     {
-        private const string AssignRpc = "Vampirizm_HuntAssign";
+        private const string AssignRpc = "Vampirizm_HuntAssignWithPayment";
         private const string SyncRpc = "Vampirizm_HuntSync";
         private const string SnapshotRpc = "Vampirizm_HuntState";
         private const string MessageRpc = "Vampirizm_HuntMessage";
-        private const string RequestPaymentRpc = "Vampirizm_HuntRequestPayment";
-        private const string ConfirmPaymentRpc = "Vampirizm_HuntConfirmPayment";
+        private const string RequestPaymentRpc = "Vampirizm_HuntRequestAssignmentPayment";
+        private const string ConfirmPaymentRpc = "Vampirizm_HuntAssignmentPaymentResult";
         private const string DeathRpc = "Vampirizm_HuntDeath";
         private const string TrackRpc = "Vampirizm_HuntTrack";
         private const string ShowTrackRpc = "Vampirizm_HuntShowTrack";
@@ -23,12 +23,14 @@ namespace Vampirizm.Hunts
         internal static void Register()
         {
             var rpc = ZRoutedRpc.instance;
-            rpc.Register<ZDOID, int, int, bool>(AssignRpc, BloodHuntServer.Assign);
+            rpc.Register<ZDOID, int, int, string>(AssignRpc, BloodHuntServer.Assign);
             rpc.Register<string>(SyncRpc, BloodHuntServer.Sync);
-            rpc.Register<string>(ConfirmPaymentRpc, BloodHuntServer.ConfirmPayment);
-            rpc.Register<string>(RequestPaymentRpc, (sender, attempt) =>
+            rpc.Register<string, bool>(ConfirmPaymentRpc, BloodHuntServer.ConfirmPayment);
+            rpc.Register<string>(RequestPaymentRpc, (sender, data) =>
             {
-                if (FromServer(sender)) BloodHuntClient.PayForActivation(attempt);
+                if (!FromServer(sender) || data.Length > 4096) return;
+                try { BloodHuntClient.PayForAssignment(JsonConvert.DeserializeObject<HuntSnapshot>(data)); }
+                catch (JsonException exception) { Plugin.Warn("Invalid blood hunt payment request: " + exception.Message); }
             });
             rpc.Register<string, int>(RequestTrailRpc, BloodHuntServer.RequestTrail);
             rpc.Register<ZDOID, string>(DeathRpc, BloodHuntServer.Death);
@@ -48,13 +50,13 @@ namespace Vampirizm.Hunts
             });
         }
 
-        internal static void Assign(ZDOID altar, int type, HuntProfile profile)
-            => ZRoutedRpc.instance.InvokeRoutedRPC(AssignRpc, altar, type, profile.Unlocked, profile.Current != null);
+        internal static void Assign(ZDOID altar, int type, int unlocked, string attempt)
+            => ZRoutedRpc.instance.InvokeRoutedRPC(AssignRpc, altar, type, unlocked, attempt);
         internal static void Sync(string receipt) => ZRoutedRpc.instance.InvokeRoutedRPC(SyncRpc, receipt ?? "");
-        internal static void RequestPayment(long peer, string attempt)
-            => ZRoutedRpc.instance.InvokeRoutedRPC(peer, RequestPaymentRpc, attempt);
-        internal static void ConfirmPayment(string attempt)
-            => ZRoutedRpc.instance.InvokeRoutedRPC(ConfirmPaymentRpc, attempt);
+        internal static void RequestPayment(long peer, HuntSnapshot state)
+            => ZRoutedRpc.instance.InvokeRoutedRPC(peer, RequestPaymentRpc, JsonConvert.SerializeObject(state));
+        internal static void ConfirmPayment(string attempt, bool paid)
+            => ZRoutedRpc.instance.InvokeRoutedRPC(ConfirmPaymentRpc, attempt, paid);
         internal static void RequestTrail(string attempt, int offset)
             => ZRoutedRpc.instance.InvokeRoutedRPC(RequestTrailRpc, attempt, offset);
         internal static void Snapshot(long peer, HuntSnapshot state)

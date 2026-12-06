@@ -1,5 +1,5 @@
-# Blood altar schema 1. Restart required; server settings override clients.
-version: 1
+# Blood altar schema 2. Restart required; server settings override clients.
+version: 2
 enabled: true
 currency_prefab: Coins
 interaction_distance_m: 2.5
@@ -13,10 +13,10 @@ participation:
   recipient: initiator
 
 blood_sacrifice:
-  radius_m: 3.0
+  radius_m: 4.0
   kills_per_batch: 1             # Fixed at one for this mechanic
   eligibility: feeding_donors    # Existing server-synchronized donor allow/deny policy
-  allow_tamed: false             # Feeding donor policy excludes tamed creatures
+  allow_tamed: true             # Allow tamed creatures on the donor list for altar sacrifices
 
 progression:
   max_trophies_per_type: 10      # Lifetime per character and trophy type

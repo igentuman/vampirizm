@@ -55,6 +55,8 @@ namespace Vampirizm.Patches
     {
         private static readonly Func<BaseAI, float, bool> BaseUpdate =
             AccessTools.MethodDelegate<Func<BaseAI, float, bool>>(AccessTools.Method(typeof(BaseAI), nameof(BaseAI.UpdateAI)), virtualCall: false);
+        private static readonly Action<MonsterAI> Wakeup =
+            AccessTools.MethodDelegate<Action<MonsterAI>>(AccessTools.Method(typeof(MonsterAI), "Wakeup"));
 
         [HarmonyPostfix, HarmonyPatch(typeof(Character), "Awake")]
         private static void Attach(Character __instance, ZNetView ___m_nview)
@@ -124,6 +126,9 @@ namespace Vampirizm.Patches
             }
             else
             {
+                // Retreats bypass MonsterAI's sleep update. Keep targets awake during retaliation too.
+                __instance.m_fallAsleepDistance = 0f;
+                if (__instance.IsSleeping()) Wakeup(__instance);
                 movement.LeaveTrack(___m_character, data);
                 if (movement.Fight(data, out var attacker))
                 {
@@ -188,10 +193,10 @@ namespace Vampirizm.Patches
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(CharacterDrop), nameof(CharacterDrop.GenerateDropList))]
-        private static void AddEssenceDrop(CharacterDrop __instance, List<KeyValuePair<GameObject, int>> __result)
+        private static void AddLegacyEssenceDrop(CharacterDrop __instance, List<KeyValuePair<GameObject, int>> __result)
         {
             var data = __instance.GetComponent<ZNetView>()?.GetZDO();
-            if (!BloodHuntServer.IsTarget(data)) return;
+            if (!BloodHuntServer.IsTarget(data) || data.GetBool(BloodHuntServer.EssenceOnClaimKey)) return;
             var definition = HuntDefinition.All[data.GetInt(BloodHuntServer.TypeKey)];
             var essence = ZNetScene.instance?.GetPrefab(definition.Essence);
             if (essence != null) __result.Add(new KeyValuePair<GameObject, int>(essence, 1));

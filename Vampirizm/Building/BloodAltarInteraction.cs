@@ -252,10 +252,11 @@ namespace Vampirizm.Building
         {
             var s = State;
             if (s?.Stage != SacrificeStage.AwaitingBlood) return;
-            float radius = Plugin.Instance.AltarSettings.Current.BloodSacrifice.RadiusM;
+            var policy = Plugin.Instance.AltarSettings.Current.BloodSacrifice;
             foreach (var donor in Character.GetAllCharacters())
             {
-                if (!DonorRegistry.CanFeed(donor) || (donor.transform.position - transform.position).sqrMagnitude > radius * radius) continue;
+                if (!DonorRegistry.IsEligibleDonor(donor, policy.AllowTamed) ||
+                    (donor.transform.position - transform.position).sqrMagnitude > policy.RadiusM * policy.RadiusM) continue;
                 var view = donor.GetComponent<ZNetView>();
                 if (view != null && view.IsValid()) _armed[view.GetZDO().m_uid] = view.GetZDO().GetOwner();
             }

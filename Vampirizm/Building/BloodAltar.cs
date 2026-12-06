@@ -59,6 +59,9 @@ namespace Vampirizm.Building
                 BloodAltarEffects.Build(prefab);
                 WearNTear wear = prefab.GetComponent<WearNTear>();
                 wear.m_materialType = WearNTear.MaterialType.Stone;
+                // The altar can rest on wooden floors without acting as structural support.
+                wear.m_noSupportWear = false;
+                wear.m_supports = false;
                 wear.m_noRoofWear = false;
                 wear.m_burnable = false;
                 PieceManager.Instance.AddPiece(custom);

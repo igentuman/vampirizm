@@ -1,0 +1,54 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <PackageReference Include="YamlDotNet" Version="16.3.0" />
+    <Compile Include="../Vampirizm/Core/Sacrifice*.cs" Link="Core/%(Filename)%(Extension)" />
+    <Compile Include="../Vampirizm/Building/BloodAltarTransaction.cs" Link="Building/BloodAltarTransaction.cs" />
+    <Compile Include="../Vampirizm/Building/BloodAltarRules.cs" Link="Building/BloodAltarRules.cs" />
+    <Compile Include="../Vampirizm/Building/BloodAltarState.cs" Link="Building/BloodAltarState.cs" />
+    <Compile Include="../Vampirizm/Configuration/BloodAltarConfig.cs" Link="Configuration/BloodAltarConfig.cs" />
+    <Compile Include="../Vampirizm/Configuration/BloodAltarConfigLoader.cs" Link="Configuration/BloodAltarConfigLoader.cs" />
+    <EmbeddedResource Include="../Vampirizm/Configuration/blood_altar.defaults.yaml" LogicalName="Vampirizm.Configuration.blood_altar.defaults.yaml" />
+    <EmbeddedResource Update="..\Vampirizm\Assets\sound\rage_on.wav">
+      <Link>Audio\rage_on.wav</Link>
+    </EmbeddedResource>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Remove="Runtime/**/*.cs" />
+  </ItemGroup>
+  <!-- Link pure rules so tests run without Unity or a game installation. -->
+  <ItemGroup>
+    <Compile Include="../Vampirizm/Audio/PcmWave.cs" Link="Audio/PcmWave.cs" />
+    <EmbeddedResource Include="../Vampirizm/Assets/sound/*.wav" LogicalName="Vampirizm.Assets.sound.%(Filename)%(Extension)" />
+    <Compile Include="../Vampirizm/Core/BloodRules.cs" Link="Core/BloodRules.cs" />
+    <Compile Include="../Vampirizm/Core/EitrRules.cs" Link="Core/EitrRules.cs" />
+    <Compile Include="../Vampirizm/Core/SleepRules.cs" Link="Core/SleepRules.cs" />
+    <Compile Include="../Vampirizm/Building/CoffinRules.cs" Link="Building/CoffinRules.cs" />
+    <Compile Include="../Vampirizm/Core/VampireState.cs" Link="Core/VampireState.cs" />
+    <Compile Include="../Vampirizm/Core/BloodEssenceProgression.cs" Link="Core/BloodEssenceProgression.cs" />
+    <Compile Include="../Vampirizm/Persistence/VampireSaveData.cs" Link="Persistence/VampireSaveData.cs" />
+    <Compile Include="../Vampirizm/Feeding/BloodItemTable.cs" Link="Feeding/BloodItemTable.cs" />
+    <Compile Include="../Vampirizm/Core/PrefabIdList.cs" Link="Core/PrefabIdList.cs" />
+    <Compile Include="../Vampirizm/Combat/VampireDamageRules.cs" Link="Combat/VampireDamageRules.cs" />
+    <Compile Include="../Vampirizm/Effects/SunExposure.cs" Link="Effects/SunExposure.cs" />
+    <Compile Include="../Vampirizm/Effects/BloodyWineEffect.cs" Link="Effects/BloodyWineEffect.cs" />
+    <Compile Include="../Vampirizm/Effects/SilverContact.cs" Link="Effects/SilverContact.cs" />
+    <Compile Include="../Vampirizm/Feeding/DrainRules.cs" Link="Feeding/DrainRules.cs" />
+    <Compile Include="../Vampirizm/Conversion/RitualRules.cs" Link="Conversion/RitualRules.cs" />
+    <Compile Include="../Vampirizm/Abilities/BloodRage/BloodRageCombatRules.cs" Link="Abilities/BloodRage/BloodRageCombatRules.cs" />
+    <Compile Include="../Vampirizm/Abilities/BloodRage/BloodRageRules.cs" Link="Abilities/BloodRage/BloodRageRules.cs" />
+    <Compile Include="../Vampirizm/Abilities/BloodRage/BloodRageStrikeRules.cs" Link="Abilities/BloodRage/BloodRageStrikeRules.cs" />
+    <Compile Include="../Vampirizm/Abilities/BloodRage/BloodRagePresentationRules.cs" Link="Abilities/BloodRage/BloodRagePresentationRules.cs" />
+    <Compile Include="../Vampirizm/Abilities/AbilityRules.cs" Link="Abilities/AbilityRules.cs" />
+    <Compile Include="../Vampirizm/Abilities/Orb/OrbRules.cs" Link="Abilities/Orb/OrbRules.cs" />
+    <!-- Exercise the real material lifecycle with a small fake Unity API; no GPU assertions. -->
+    <Compile Include="../Vampirizm/Abilities/InvisibilityVisual.cs" Link="Abilities/InvisibilityVisual.cs" />
+    <Compile Include="../Vampirizm/Abilities/BloodRage/BloodRageEffectMaterial.cs" Link="Abilities/BloodRage/BloodRageEffectMaterial.cs" />
+  </ItemGroup>
+</Project>

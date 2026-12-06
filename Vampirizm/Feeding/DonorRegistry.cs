@@ -36,7 +36,11 @@ namespace Vampirizm.Feeding
         internal static string PrefabId(Character character) => Utils.GetPrefabName(character.gameObject);
 
         internal static bool CanFeed(Character character)
-            => character != null && !(character is Player) && !character.IsDead() && !character.IsBoss() && !character.IsTamed() &&
+            => IsEligibleDonor(character, allowTamed: false);
+
+        internal static bool IsEligibleDonor(Character character, bool allowTamed)
+            => character != null && !(character is Player) && !character.IsDead() && !character.IsBoss() &&
+               (allowTamed || !character.IsTamed()) &&
                DrainRules.IsDonor(PrefabId(character), _allowed, _denied);
 
         internal static bool CanHold(Character character) => !_noHold.Contains(PrefabId(character));

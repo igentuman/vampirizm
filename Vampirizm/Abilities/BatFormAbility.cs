@@ -107,6 +107,7 @@ namespace Vampirizm.Abilities
             }
 
             float rate = Plugin.Instance.Settings.BatFormDrainPerMinute.Value;
+            rate *= 2;
             if (rate > 0f)
             {
                 _drainTimer += dt;
@@ -249,6 +250,7 @@ namespace Vampirizm.Abilities
             visual.name = "VampirizmBatVisual";
             visual.transform.localPosition = Vector3.zero;
             visual.transform.localRotation = Quaternion.identity;
+            visual.transform.localScale *= 2f;
             SetLayerRecursively(visual.transform, _player.gameObject.layer);
             visual.SetActive(true);
             foreach (Collider collider in visual.GetComponentsInChildren<Collider>(true)) collider.enabled = false;

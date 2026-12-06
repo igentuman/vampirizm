@@ -16,7 +16,9 @@ namespace Vampirizm.Patches
         {
             __state = default;
             var view = __instance.GetComponent<ZNetView>();
-            if (view == null || !view.IsValid() || !view.IsOwner() || !DonorRegistry.CanFeed(__instance) || !(hit?.GetAttacker() is Player killer)) return;
+            if (view == null || !view.IsValid() || !view.IsOwner() || !(hit?.GetAttacker() is Player killer)) return;
+            var policy = Plugin.Instance.AltarSettings.Current.BloodSacrifice;
+            if (!DonorRegistry.IsEligibleDonor(__instance, policy.AllowTamed)) return;
             __state = new FatalCandidate { Eligible = true, Health = __instance.GetHealth(), Victim = view.GetZDO().m_uid, Killer = killer, Point = __instance.transform.position };
         }
         [HarmonyPostfix, HarmonyPatch(typeof(Character), nameof(Character.ApplyDamage))]

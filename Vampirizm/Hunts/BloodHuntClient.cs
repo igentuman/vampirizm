@@ -16,12 +16,15 @@ namespace Vampirizm.Hunts
         private static bool _corrupt;
         private static bool _inside;
         internal static bool ServerEnabled { get; private set; } = true;
-        private static float _nextSync, _receivedAt, _assignUntil, _nextBloodNotice;
-        private static string _unsavedReceipt;
+        private static float _nextSync, _receivedAt, _assignUntil;
+        private static string _assignment, _unsavedReceipt;
         private static bool _unsavedPayment;
 
         internal static HuntProfile Profile => _corrupt ? null : _profile;
         internal static HuntSnapshot Current => Profile?.Current;
+        internal static int EssenceRemaining => Current?.Phase == HuntPhase.Finished
+            ? Mathf.Max(0, Current.EssenceReward - _profile.EssenceDelivered)
+            : 0;
         internal static bool Here => Current != null && ZNet.instance != null && Current.World == ZNet.instance.GetWorldUID();
         internal static bool Assigning => Time.unscaledTime < _assignUntil;
         internal static bool CanAssign => Profile != null && Current == null && !Assigning && ServerEnabled;
@@ -46,7 +49,6 @@ namespace Vampirizm.Hunts
 
             bool inside = AtAssignedHunt(player);
             if (inside && !_inside && EnvMan.IsDay()) Notify("night");
-            if (!inside) _nextBloodNotice = 0f;
             _inside = inside;
             BloodHuntPresentation.Tick(player);
             BloodHuntMenu.Tick();
@@ -115,69 +117,123 @@ namespace Vampirizm.Hunts
 
             bool resultChanged = snapshot.Phase == HuntPhase.Finished &&
                 (Current?.Phase != HuntPhase.Finished || Current.Id != snapshot.Id || Current.Kills != snapshot.Kills);
+            if (Current?.Id != snapshot.Id) _profile.EssenceDelivered = 0;
             _profile.Current = snapshot;
             _receivedAt = Time.unscaledTime;
             _assignUntil = 0f;
+            _assignment = null;
             StoreProfile();
             if (resultChanged) BloodHuntMenu.RefreshResults();
         }
 
         internal static void Assign(BloodAltarInteraction altar, int type)
         {
-            if (!CanAssign || type < 0 || type > _profile.Unlocked || altar == null ||
+            if (!CanAssign || type < 0 || type >= HuntDefinition.All.Length || type > _profile.Unlocked || altar == null ||
                 !altar.CanInteract(_player) || !altar.View.IsValid()) return;
 
+            var controller = VampireController.Local;
+            if (controller == null || !controller.CanChange || !controller.State.IsVampire) return;
+            int cost = HuntDefinition.ActivationCost(type);
+            if (controller.State.Blood < cost)
+            {
+                Notify("no_blood", cost.ToString());
+                return;
+            }
+
+            _assignment = Guid.NewGuid().ToString("N");
             _assignUntil = Time.unscaledTime + 5f;
-            BloodHuntNetwork.Assign(altar.View.GetZDO().m_uid, type, _profile);
+            BloodHuntNetwork.Assign(altar.View.GetZDO().m_uid, type, _profile.Unlocked, _assignment);
         }
 
-        internal static void PayForActivation(string attempt)
+        internal static void PayForAssignment(HuntSnapshot snapshot)
         {
-            var player = Player.m_localPlayer;
-            if (_player != player || !AtAssignedHunt(player) || Current.Id != attempt) return;
+            if (Profile == null || _player == null || _player != Player.m_localPlayer ||
+                snapshot == null || snapshot.Type < 0 || snapshot.Type >= HuntDefinition.All.Length ||
+                snapshot.Phase != HuntPhase.Assigned || snapshot.World != ZNet.instance.GetWorldUID() ||
+                string.IsNullOrEmpty(snapshot.Id)) return;
 
+            string attempt = snapshot.Id;
             if (_profile.PaidAttempt != attempt)
             {
-                var controller = VampireController.Local;
-                if (controller == null || !controller.CanChange || !controller.State.IsVampire) return;
-
-                int cost = HuntDefinition.ActivationCost(Current.Type);
-                if (!controller.SpendBlood(cost))
+                if (!Assigning || _assignment != attempt || Current != null)
                 {
-                    if (Time.unscaledTime >= _nextBloodNotice)
-                    {
-                        _nextBloodNotice = Time.unscaledTime + 8f;
-                        player.Message(MessageHud.MessageType.Center, Text("no_blood", cost.ToString()));
-                    }
+                    BloodHuntNetwork.ConfirmPayment(attempt, paid: false);
                     return;
                 }
 
+                var controller = VampireController.Local;
+                int cost = HuntDefinition.ActivationCost(snapshot.Type);
+                if (controller == null || !controller.SpendBlood(cost))
+                {
+                    Notify("no_blood", cost.ToString());
+                    BloodHuntNetwork.ConfirmPayment(attempt, paid: false);
+                    return;
+                }
+
+                _profile.Current = snapshot;
                 _profile.PaidAttempt = attempt;
                 _unsavedPayment = true;
                 StoreProfile();
             }
 
-            // Save the debit and its receipt together before the world activates the hunt.
+            // Save the debit and its receipt together before the server publishes the assignment.
             if (_unsavedPayment)
             {
                 try { Game.instance.SavePlayerProfile(setLogoutPoint: false); }
                 catch (Exception exception) { Plugin.Warn("Could not save blood hunt payment: " + exception.Message); }
             }
-            if (!_unsavedPayment) BloodHuntNetwork.ConfirmPayment(attempt);
+            if (!_unsavedPayment) BloodHuntNetwork.ConfirmPayment(attempt, paid: true);
         }
 
-        internal static void ConfirmResult()
+        internal static void ClaimRewards()
         {
-            if (Current?.Phase != HuntPhase.Finished || _player == null || _player.IsDead()) return;
+            var hunt = Current;
+            if (hunt?.Phase != HuntPhase.Finished || _player == null || _player != Player.m_localPlayer ||
+                _player.IsDead() || _player.IsTeleporting() || _player.InCutscene()) return;
 
-            _unsavedReceipt = Current.Id;
+            if (EssenceRemaining > 0 && !DeliverEssence(hunt)) return;
+
+            _unsavedReceipt = hunt.Id;
             _profile.ConfirmResult();
+            SaveClaim();
+            if (_unsavedReceipt == null) Sync();
+            _nextSync = 0f;
+            Notify(hunt.EssenceReward > 0 ? "reward_claimed" : "claimed");
+        }
+
+        private static bool DeliverEssence(HuntSnapshot hunt)
+        {
+            var prefab = ObjectDB.instance?.GetItemPrefab(hunt.Definition.Essence);
+            var drop = prefab?.GetComponent<ItemDrop>();
+            if (drop == null)
+            {
+                Notify("reward_unavailable");
+                return false;
+            }
+
+            var item = drop.m_itemData.Clone();
+            item.m_dropPrefab = prefab;
+            item.m_stack = 1;
+            item.m_worldLevel = (byte)Game.m_worldLevel;
+            var inventory = _player.GetInventory();
+            int before = _profile.EssenceDelivered;
+            // Add one jar at a time so a partial claim can be saved and resumed.
+            while (_profile.EssenceDelivered < hunt.EssenceReward &&
+                inventory.CanAddItem(item, 1) && inventory.AddItem(item.Clone()))
+                _profile.EssenceDelivered++;
+
+            if (_profile.EssenceDelivered == hunt.EssenceReward) return true;
+            if (_profile.EssenceDelivered != before) SaveClaim();
+            Notify("reward_inventory_full");
+            return false;
+        }
+
+        private static void SaveClaim()
+        {
+            // Save the inventory alongside the delivery count or completed receipt.
             StoreProfile();
             try { Game.instance.SavePlayerProfile(setLogoutPoint: false); }
             catch (Exception exception) { Plugin.Warn("Could not save blood hunt result: " + exception.Message); }
-            if (_unsavedReceipt == null) Sync();
-            _nextSync = 0f;
-            Notify("claimed");
         }
 
         internal static void ProfileSaved(PlayerProfile profile)
@@ -198,15 +254,16 @@ namespace Vampirizm.Hunts
             _profile = null;
             _corrupt = _inside = false;
             ServerEnabled = true;
-            _nextSync = _receivedAt = _assignUntil = _nextBloodNotice = 0f;
-            _unsavedReceipt = null;
+            _nextSync = _receivedAt = _assignUntil = 0f;
+            _assignment = _unsavedReceipt = null;
             _unsavedPayment = false;
         }
 
-        internal static void Notify(string key)
+        internal static void Notify(string key, params string[] args)
         {
             _assignUntil = 0f;
-            Player.m_localPlayer?.Message(MessageHud.MessageType.Center, Text(key));
+            _assignment = null;
+            Player.m_localPlayer?.Message(MessageHud.MessageType.Center, Text(key, args));
         }
 
         internal static string Text(string key, params string[] args)
@@ -230,11 +287,16 @@ namespace Vampirizm.Hunts
                 ["vampirizm_hunt_moose"] = "the Moose",
                 ["vampirizm_hunt_stats"] = "Best $1 · Last $2 · Attempts $3",
                 ["vampirizm_hunt_start"] = "Start hunt",
-                ["vampirizm_hunt_cost"] = "Activation cost $1 blood points",
+                ["vampirizm_hunt_cost"] = "Hunt costs $1 blood points",
                 ["vampirizm_hunt_no_blood"] = "You need $1 blood points to begin this hunt",
                 ["vampirizm_hunt_close"] = "Close",
-                ["vampirizm_hunt_confirm"] = "Confirm result",
-                ["vampirizm_hunt_confirm_status"] = "Confirm the result in your inventory",
+                ["vampirizm_hunt_confirm"] = "Record hunt result",
+                ["vampirizm_hunt_confirm_status"] = "Record the hunt result in your inventory",
+                ["vampirizm_hunt_claim"] = "Claim blood essence ($1)",
+                ["vampirizm_hunt_claim_status"] = "Claim your blood essence in your inventory",
+                ["vampirizm_hunt_reward_claimed"] = "Blood hunt rewards claimed",
+                ["vampirizm_hunt_reward_inventory_full"] = "Make room in your inventory to claim the remaining blood essence",
+                ["vampirizm_hunt_reward_unavailable"] = "The blood essence item is unavailable. Try again when it is restored.",
                 ["vampirizm_hunt_claimed"] = "Blood hunt result recorded",
                 ["vampirizm_hunt_search"] = "Finding a hunting ground…",
                 ["vampirizm_hunt_assigned"] = "Hunting ground marked on the map",
@@ -259,11 +321,16 @@ namespace Vampirizm.Hunts
                 ["vampirizm_hunt_moose"] = "лося",
                 ["vampirizm_hunt_stats"] = "Лучший $1 · Последний $2 · Попыток $3",
                 ["vampirizm_hunt_start"] = "Начать охоту",
-                ["vampirizm_hunt_cost"] = "Для активации нужно $1 очков крови",
+                ["vampirizm_hunt_cost"] = "$1 очков крови за охоту",
                 ["vampirizm_hunt_no_blood"] = "Для начала охоты нужно $1 очков крови",
                 ["vampirizm_hunt_close"] = "Закрыть",
-                ["vampirizm_hunt_confirm"] = "Подтвердить результат",
-                ["vampirizm_hunt_confirm_status"] = "Подтвердите результат в инвентаре",
+                ["vampirizm_hunt_confirm"] = "Записать результат охоты",
+                ["vampirizm_hunt_confirm_status"] = "Запишите результат охоты в инвентаре",
+                ["vampirizm_hunt_claim"] = "Забрать эссенцию ($1)",
+                ["vampirizm_hunt_claim_status"] = "Заберите кровавую эссенцию через инвентарь",
+                ["vampirizm_hunt_reward_claimed"] = "Награда за кровавую охоту получена",
+                ["vampirizm_hunt_reward_inventory_full"] = "Освободите место в инвентаре, чтобы забрать оставшуюся эссенцию",
+                ["vampirizm_hunt_reward_unavailable"] = "Кровавая эссенция недоступна. Попробуйте снова, когда предмет будет восстановлен.",
                 ["vampirizm_hunt_claimed"] = "Результат кровавой охоты сохранён",
                 ["vampirizm_hunt_search"] = "Поиск места для охоты…",
                 ["vampirizm_hunt_assigned"] = "Место охоты отмечено на карте",

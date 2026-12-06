@@ -18,6 +18,7 @@ namespace Vampirizm.Hunts
         internal const string HunterKey = "vampirizm_hunt_owner";
         private const string SlotKey = "vampirizm_hunt_slot";
         internal const string TypeKey = "vampirizm_hunt_type";
+        internal const string EssenceOnClaimKey = "vampirizm_hunt_essence_on_claim";
         internal const string HomeKey = "vampirizm_hunt_home";
         internal const string CenterKey = "vampirizm_hunt_center";
         private const float RetreatStepLength = 5f;
@@ -134,7 +135,7 @@ namespace Vampirizm.Hunts
                 switch (state.Phase)
                 {
                     case HuntPhase.Assigned:
-                        if (checkArrival) TryStart(round);
+                        if (checkArrival && !round.AwaitingPayment) TryStart(round);
                         break;
                     case HuntPhase.Active:
                         state.Remaining = Mathf.Max(0f, state.Remaining - elapsed);
@@ -158,7 +159,7 @@ namespace Vampirizm.Hunts
             if (HoldsNight) KeepNight();
         }
 
-        internal static void Assign(long sender, ZDOID altarId, int type, int unlocked, bool busy)
+        internal static void Assign(long sender, ZDOID altarId, int type, int unlocked, string attempt)
         {
             if (!Load() || !TryPlayer(sender, out var player, out long hunter)) return;
             if (!Plugin.Instance.Settings.BloodHuntsEnabled.Value)
@@ -166,13 +167,14 @@ namespace Vampirizm.Hunts
                 BloodHuntNetwork.Message(sender, "disabled");
                 return;
             }
-            if (busy || (Rounds.TryGetValue(hunter, out var previous) && !previous.Claimed)) return;
+            if (Rounds.TryGetValue(hunter, out var previous) && !previous.Claimed) return;
             if (previous != null && previous.Targets.Any(target => target.Id != ZDOID.None))
             {
                 BloodHuntNetwork.Message(sender, "retry");
                 return;
             }
             if (type < 0 || type >= HuntDefinition.All.Length || type > unlocked ||
+                !Guid.TryParseExact(attempt, "N", out _) ||
                 !player.GetBool(VampireNetwork.VampireKey) || player.GetBool(ZDOVars.s_dead)) return;
 
             var altar = ZDOMan.instance.GetZDO(altarId);
@@ -203,12 +205,30 @@ namespace Vampirizm.Hunts
             }
             var state = new HuntSnapshot
             {
-                Id = Guid.NewGuid().ToString("N"), World = ZNet.instance.GetWorldUID(), Type = type,
+                Id = attempt, World = ZNet.instance.GetWorldUID(), Type = type,
                 Center = center, Remaining = definition.Seconds, Phase = HuntPhase.Assigned
             };
-            Rounds[hunter] = new HuntRound { Hunter = hunter, State = state };
+            Rounds[hunter] = new HuntRound { Hunter = hunter, State = state, AwaitingPayment = true };
             Save();
-            BloodHuntNetwork.Snapshot(sender, state);
+            BloodHuntNetwork.RequestPayment(sender, state);
+        }
+
+        internal static void ConfirmPayment(long sender, string attempt, bool paid)
+        {
+            if (!Load() || !TryPlayer(sender, out _, out long hunter) ||
+                !Rounds.TryGetValue(hunter, out var round) || !round.AwaitingPayment ||
+                round.State.Id != attempt) return;
+
+            if (!paid)
+            {
+                Rounds.Remove(hunter);
+                Save();
+                return;
+            }
+
+            round.AwaitingPayment = false;
+            Save();
+            BloodHuntNetwork.Snapshot(sender, round.State);
             BloodHuntNetwork.Message(sender, "assigned");
         }
 
@@ -216,6 +236,11 @@ namespace Vampirizm.Hunts
         {
             if (!Load() || !TryPlayer(sender, out _, out long hunter)) return;
             Rounds.TryGetValue(hunter, out var round);
+            if (round?.AwaitingPayment == true)
+            {
+                BloodHuntNetwork.RequestPayment(sender, round.State);
+                return;
+            }
             if (round != null && round.State.Phase == HuntPhase.Finished && round.State.Id == receipt && !round.Claimed)
             {
                 round.Claimed = true;
@@ -233,44 +258,29 @@ namespace Vampirizm.Hunts
             BloodHuntNetwork.DeferredTrail(sender, attempt, round.DeferredTrail, offset);
         }
 
-        private static void TryStart(HuntRound round)
-        {
-            var state = round.State;
-            if (Time.unscaledTime < round.NextPaymentAt) return;
-            long peer = FindHunterPeer(round.Hunter);
-            if (peer == 0 || !TryPlayer(peer, out var player, out _) || !CanStart(player, state)) return;
-
-            round.NextPaymentAt = Time.unscaledTime + 2f;
-            if (ZNetScene.instance.GetPrefab(state.Definition.Prefab)?.GetComponent<ZNetView>() == null) return;
-            if (round.SpawnPoints == null)
-            {
-                var points = new List<Vector3>(state.Definition.Count);
-                if (!BloodHuntTerrain.SpawnPositions(state.Definition, state.Center, points)) return;
-                round.SpawnPoints = points;
-            }
-            round.PaymentPeer = peer;
-            BloodHuntNetwork.RequestPayment(peer, state.Id);
-        }
-
         private static bool CanStart(ZDO player, HuntSnapshot state)
             => player.GetBool(VampireNetwork.VampireKey) && !player.GetBool(ZDOVars.s_dead) &&
                 ZNetScene.instance.FindInstance(player)?.GetComponent<Player>()?.IsTeleporting() != true &&
                 Utils.DistanceXZ(player.GetPosition(), state.Center) <= BloodHuntTerrain.Radius &&
                 WithinNight() && !EnvMan.instance.IsTimeSkipping();
 
-        internal static void ConfirmPayment(long sender, string attempt)
+        private static void TryStart(HuntRound round)
         {
-            if (!Load() || !TryPlayer(sender, out var player, out long hunter) ||
-                !Rounds.TryGetValue(hunter, out var round) || round.PaymentPeer != sender ||
-                round.State.Phase != HuntPhase.Assigned || round.State.Id != attempt ||
-                !CanStart(player, round.State)) return;
-
             var state = round.State;
+            if (Time.unscaledTime < round.NextSpawnAt) return;
+            long peer = FindHunterPeer(round.Hunter);
+            if (peer == 0 || !TryPlayer(peer, out var player, out _) || !CanStart(player, state)) return;
+
+            round.NextSpawnAt = Time.unscaledTime + 2f;
             var definition = state.Definition;
             var view = ZNetScene.instance.GetPrefab(definition.Prefab)?.GetComponent<ZNetView>();
             if (view == null) return;
+            var points = new List<Vector3>(definition.Count);
+            if (!BloodHuntTerrain.SpawnPositions(definition, state.Center, points)) return;
+
             int hash = definition.Prefab.GetStableHashCode();
-            foreach (var position in round.SpawnPoints)
+            bool startsAwake = !definition.Sea && view.GetComponent<MonsterAI>() != null;
+            foreach (var position in points)
             {
                 var target = ZDOMan.instance.CreateNewZDO(position, hash);
                 target.SetPrefab(hash);
@@ -282,17 +292,18 @@ namespace Vampirizm.Hunts
                 target.Set(HunterKey, round.Hunter);
                 target.Set(SlotKey, round.Targets.Count);
                 target.Set(TypeKey, state.Type);
+                target.Set(EssenceOnClaimKey, true);
                 target.Set(HomeKey, position);
                 target.Set(CenterKey, state.Center);
+                if (startsAwake) target.Set(ZDOVars.s_sleeping, false);
                 if (!definition.Sea)
                     target.Set(BloodHuntMovement.RetreatKey, BloodHuntTerrain.Retreat(position, state.Center));
                 round.Targets.Add(new HuntTarget { Id = target.m_uid });
             }
-            round.SpawnPoints = null;
-            round.PaymentPeer = 0;
+            state.EssenceOnClaim = true;
             state.Phase = HuntPhase.Active;
             Save();
-            BloodHuntNetwork.Snapshot(sender, state);
+            BloodHuntNetwork.Snapshot(peer, state);
         }
 
         private static void AdvanceRetreats(HuntRound round)

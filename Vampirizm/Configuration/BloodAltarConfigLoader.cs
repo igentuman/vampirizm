@@ -33,11 +33,11 @@ namespace Vampirizm.Configuration
             .WithNamingConvention(UnderscoredNamingConvention.Instance).IgnoreFields().Build().Serialize(config);
         public static void Validate(BloodAltarConfig c)
         {
-            Require(c != null && c.Version == 1, "Unsupported altar schema.");
+            Require(c != null && (c.Version == 1 || c.Version == 2), "Unsupported altar schema.");
             Require(Id(c.CurrencyPrefab) && Range(c.InteractionDistanceM, .5f, 10f), "Invalid currency/distance.");
             Require(c.MaxTrophiesPerBatch >= 1 && c.MaxTrophiesPerBatch <= 10 && c.ExcludeBossTrophies, "Invalid batch or boss policy.");
             Require(c.Participation != null && c.Participation.Payer == "initiator" && c.Participation.Killer == "initiator" && c.Participation.Recipient == "initiator", "Only initiator participation is supported.");
-            Require(c.BloodSacrifice != null && Range(c.BloodSacrifice.RadiusM, .1f, 20f) && c.BloodSacrifice.KillsPerBatch == 1 && c.BloodSacrifice.Eligibility == "feeding_donors" && !c.BloodSacrifice.AllowTamed, "Invalid donor policy.");
+            Require(c.BloodSacrifice != null && Range(c.BloodSacrifice.RadiusM, .1f, 20f) && c.BloodSacrifice.KillsPerBatch == 1 && c.BloodSacrifice.Eligibility == "feeding_donors", "Invalid donor policy.");
             Require(c.Progression != null && c.Progression.MaxTrophiesPerType == 10 && c.Progression.RetainOnDeath && c.Progression.RetainOnWorldChange && c.Progression.RetainOnCure && c.Progression.ActiveOnlyWhileVampire, "Progression must persist with a lifetime ten-per-type limit.");
             Require(c.Progression.Caps != null, "Missing caps.");
             foreach (var cap in c.Progression.Caps) Require(SacrificeBonusRules.Stats.Contains(cap.Key) && (!cap.Value.HasValue || Range(cap.Value.Value, 0, 100000)), "Invalid cap: " + cap.Key);

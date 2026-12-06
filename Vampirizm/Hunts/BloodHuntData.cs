@@ -50,6 +50,8 @@ namespace Vampirizm.Hunts
         public HuntPhase Phase;
         public float X, Y, Z, Remaining;
         public int Kills;
+        // Hunts already active or finished at upgrade time awarded essence as drops.
+        public bool EssenceOnClaim;
 
         [JsonIgnore] internal Vector3 Center
         {
@@ -58,6 +60,7 @@ namespace Vampirizm.Hunts
         }
 
         [JsonIgnore] internal HuntDefinition Definition => HuntDefinition.All[Type];
+        [JsonIgnore] internal int EssenceReward => EssenceOnClaim ? Mathf.Clamp(Kills, 0, Definition.Count) : 0;
     }
 
     internal sealed class HuntRound
@@ -67,10 +70,10 @@ namespace Vampirizm.Hunts
         public List<HuntTarget> Targets = new List<HuntTarget>();
         public List<HuntTrailPoint> DeferredTrail = new List<HuntTrailPoint>();
         public bool Claimed;
+        // Existing assignments keep their reservation when loaded from a ledger without this field.
+        public bool AwaitingPayment;
 
-        [JsonIgnore] internal List<Vector3> SpawnPoints;
-        [JsonIgnore] internal long PaymentPeer;
-        [JsonIgnore] internal float NextPaymentAt;
+        [JsonIgnore] internal float NextSpawnAt;
     }
 
     internal struct HuntTrailPoint
@@ -96,6 +99,7 @@ namespace Vampirizm.Hunts
         public HuntSnapshot Current;
         public string PaidAttempt;
         public int Unlocked;
+        public int EssenceDelivered;
         public Dictionary<int, HuntResult> Results = new Dictionary<int, HuntResult>();
         public Dictionary<long, string> Receipts = new Dictionary<long, string>();
 
@@ -118,6 +122,7 @@ namespace Vampirizm.Hunts
             Unlocked = Mathf.Min(HuntDefinition.All.Length - 1, Mathf.Max(Unlocked, hunt.Type + 1));
             Receipts[hunt.World] = hunt.Id;
             PaidAttempt = null;
+            EssenceDelivered = 0;
             Current = null;
         }
     }

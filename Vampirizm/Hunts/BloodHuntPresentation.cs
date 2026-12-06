@@ -9,7 +9,7 @@ namespace Vampirizm.Hunts
     internal static class BloodHuntPresentation
     {
         private const string EffectName = "VampirizmBloodHunt";
-        private const float TrackHeight = 1.5f;
+        private const float TrackHeight = 1.25f;
         private static readonly int EffectHash = EffectName.GetStableHashCode();
         private static StatusEffect _effect;
         private static Minimap _map;
@@ -117,13 +117,13 @@ namespace Vampirizm.Hunts
                 _tracks.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
                 var main = _tracks.main;
                 main.loop = true;
-                main.startLifetime = 60f;
+                main.startLifetime = 90f;
                 main.startSpeed = 0f;
                 main.startSize3D = true;
-                main.startSizeX = 0.56f;
+                main.startSizeX = 0.66f;
                 main.startSizeY = TrackHeight;
                 main.startSizeZ = 1f;
-                main.startColor = new Color(1f, 0.18f, 0.22f, 0.66f);
+                main.startColor = new Color(1f, 0.18f, 0.22f, 0.55f);
                 main.simulationSpace = ParticleSystemSimulationSpace.World;
                 main.useUnscaledTime = true;
                 main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;

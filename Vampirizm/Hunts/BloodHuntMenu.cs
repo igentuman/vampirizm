@@ -110,7 +110,7 @@ namespace Vampirizm.Hunts
                 hunt == null ? (BloodHuntClient.ServerEnabled
                     ? BloodHuntClient.Text("cost", HuntDefinition.ActivationCost(_selected).ToString())
                     : BloodHuntClient.Text("disabled")) :
-                hunt.Phase == HuntPhase.Finished ? BloodHuntClient.Text("confirm_status") :
+                hunt.Phase == HuntPhase.Finished ? BloodHuntClient.Text(BloodHuntClient.EssenceRemaining > 0 ? "claim_status" : "confirm_status") :
                 !BloodHuntClient.Here ? BloodHuntClient.Text("other_world") :
                 hunt.Phase == HuntPhase.Assigned ? BloodHuntClient.Text("assigned") :
                 BloodHuntClient.Text("progress", hunt.Kills.ToString(), hunt.Definition.Count.ToString());
@@ -126,13 +126,18 @@ namespace Vampirizm.Hunts
                 !IsOpen && !Menu.IsVisible() && !Console.IsVisible();
             if (_confirmResult == null && visible)
             {
-                _confirmResult = Button("", front.transform, Bottom, new Vector2(0, 100), 310, 52, BloodHuntClient.ConfirmResult);
+                _confirmResult = Button("", front.transform, Bottom, new Vector2(0, 100), 310, 52, BloodHuntClient.ClaimRewards);
                 _confirmResult.GetComponentInChildren<Text>().fontSize = 20;
             }
             if (_confirmResult == null) return;
             _confirmResult.gameObject.SetActive(visible);
             if (visible)
-                SetButtonText(_confirmResult, BloodHuntClient.Text("confirm"));
+            {
+                int remaining = BloodHuntClient.EssenceRemaining;
+                SetButtonText(_confirmResult, remaining > 0
+                    ? BloodHuntClient.Text("claim", remaining.ToString())
+                    : BloodHuntClient.Text("confirm"));
+            }
         }
 
         internal static void Reset()

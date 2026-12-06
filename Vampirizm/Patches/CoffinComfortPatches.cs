@@ -26,13 +26,19 @@ namespace Vampirizm.Patches
         {
             // The position-only overload has no player argument; use the local viewer.
             Player player = _comfortPlayer != null ? _comfortPlayer : Player.m_localPlayer;
-            if (player != null && VampireNetwork.IsVampire(player)) return;
+            bool isVampire = player != null && VampireNetwork.IsVampire(player);
 
             // Filter before vanilla sorts and selects one piece per comfort group.
-            // Subtracting the coffin bonus afterwards would also hide ordinary beds.
+            // This preserves the comfort of ordinary beds and fires in those groups.
             for (int i = __result.Count - 1; i >= 0; i--)
-                if (__result[i] != null && __result[i].GetComponent<CoffinBed>() != null)
+            {
+                Piece piece = __result[i];
+                if (piece == null) continue;
+                bool unavailableHeart = piece.TryGetComponent(out HeartOfDarkness heart) && (!isVampire || !heart.IsPlaced);
+                bool unavailableCoffin = !isVampire && piece.GetComponent<CoffinBed>() != null;
+                if (unavailableHeart || unavailableCoffin)
                     __result.RemoveAt(i);
+            }
         }
     }
 }

@@ -100,7 +100,7 @@ Other cooked dishes, fish and vanilla blood pudding give no blood. The mod adds 
 | Seeker blood jelly | Cauldron | 45 | Blood magic, Jump | +20, regen +20% | Giant blood sack ×1 + Raw seeker meat ×2 + Royal jelly ×2 |
 | Serpent blood aspic | Cauldron | 40 | Swim | +25, regen +20% | Serpent meat ×2 + Giant blood sack ×1 |
 
-Each vampire food has its own world model: a matching vanilla dish with a custom blood-themed texture (generated from the vanilla texture by `Assets/generate_food_textures.py` and embedded in the DLL), so drops are recognizable on the ground.
+Each vampire food has its own world model: a matching vanilla dish with a custom blood-themed texture (generated from the vanilla texture by `art/food/generate_food_textures.py` and embedded in the DLL), so drops are recognizable on the ground.
 
 **Placing food in the world.** Bloody stew and the five vampire foods can be placed like vanilla feasts: equip the vanilla **Serving Tray** and pick the dish from its **Food** tab (it consumes one item from the inventory). A placed dish is eaten in the world with **Use** — only a vampire can eat it, and it grants the same blood as drinking it from the inventory. Removing it with the Serving Tray returns the item.
 
@@ -158,7 +158,7 @@ Vampires can claim and sleep in two coffins, built with the hammer under **Furni
 ![Wooden coffin](publish/images/wooden_coffin.png)
 ![Vampire's coffin](publish/images/vampires_coffin.png)
 
-Coffins retain bed ownership, respawning, shelter/fire checks and the normal sleep cooldown. Blood is restored once when a living vampire wakes from an actual sleep, capped at blood capacity; simply lying down and getting up grants nothing. Coffin comfort applies only to vampires; ordinary players receive no comfort from nearby coffins. Both use the Bed comfort group, so their comfort does not stack with other beds. The wooden coffin has no lid; the vampire coffin's iron-trimmed lid closes while occupied and opens when vacated, including for remote players. The original models, textures, rendered icons and Blender generation script are in `Vampirizm/Assets/Coffins/` (see its README).
+Coffins retain bed ownership, respawning, shelter/fire checks and the normal sleep cooldown. Blood is restored once when a living vampire wakes from an actual sleep, capped at blood capacity; simply lying down and getting up grants nothing. Coffin comfort applies only to vampires; ordinary players receive no comfort from nearby coffins. Both use the Bed comfort group, so their comfort does not stack with other beds. The wooden coffin has no lid; the vampire coffin's iron-trimmed lid closes while occupied and opens when vacated, including for remote players. The editable models and generator are in the [coffin authoring directory](art/coffins/README.md).
 
 ### Blood altar
 
@@ -167,16 +167,17 @@ Build a **Blood altar** under **Hammer → Crafting** for **10 Stone, 5 Ruby,
 The altar is a sacrificial table with item-on-hover interaction and no workbench UI,
 repair service, station radius, roof/fire requirement or item recipes.
 
-Press **Use** at the altar to open Blood Hunts. Each hunt target drops one jar of
-its blood essence. Vampires can drink
+Press **Use** at the altar to open Blood Hunts. After the hunt ends, claim one jar
+of blood essence per kill through your inventory. Vampires can drink
 ten jars of each kind for permanent bonuses. See the [Blood Hunts guide](PLAYER_GUIDE.md#blood-hunts).
 
 1. Use an entire stack of **1–10 configured non-boss trophies** on an empty altar.
 2. The same vampire pays the displayed price with **Coins**. Partial stacks work;
    excess coins stay in the inventory.
-3. That vampire kills **one eligible feeding donor within 2 m** of the altar's
-   ground-level centre. One death completes the whole trophy batch. Helpers,
-   players, bosses, tame animals and environmental/uncredited deaths do not count.
+3. That vampire kills **one eligible donor within the configured radius** of the
+   altar's ground-level centre. One death completes the whole trophy batch.
+   The altar uses the feeding donor list and accepts eligible tame animals when
+   `blood_sacrifice.allow_tamed` is enabled. The kill must be credited to the vampire.
 4. A five-second ritual lifts the visible model, draws blood motes toward the chest
    and awards permanent progression. The physical root stays grounded and vampire
    actions are locked during the presentation.
@@ -213,7 +214,7 @@ lifetime allowance after a prefab rename. Editing recipes changes future offerin
 not previously earned values.
 
 The FBX model, textures and hammer icon remain embedded in the DLL. See
-[the asset README](Vampirizm/Assets/blood_altar/README.md) for export instructions.
+[the asset README](art/blood-altar/README.md) for export instructions.
 
 ### Abilities
 
@@ -529,20 +530,18 @@ These tests do not replace running the game.
 
 | Folder | Contents |
 |---|---|
-| `Core/` | `VampireController` (per-player state machine), `VampireState`, blood, eitr and sleep rules |
-| `Feeding/` | Blood item table, donor registry, drain rules |
-| `Abilities/` | Bite (`DrainAbility`), dash, invisibility (+ visual), bat form, unlock rules |
-| `Effects/` | Sunlight and slime protection |
-| `Combat/` | Silver registry, friendly creature registry, hit source tracking, damage multiplier rules |
-| `Conversion/` | Conversion and rune ritual rules |
-| `Items/` | Vampire Rune and Bloody stew prefabs and recipes |
-| `Networking/` | ZDO state replication, bite/drain RPCs |
-| `Persistence/` | Save format |
-| `Controls/` | Jotunn key bindings and Controls menu rows |
-| `UI/` | Blood HUD bar |
-| `Patches/` | Harmony patches (food, eitr, cold, sleep, damage, friendly creatures, HUD, persistence, abilities, bite, bat form, invisibility) |
-| `Configuration/`, `Localization/`, `Skills/`, `Commands/` | Config, EN/RU strings, skill registration, console command |
-| `Assets/` | Rune and Bloody stew icons, embedded in the DLL; stew generation prompt |
+| `Vampirizm/Core/`, `Persistence/` | Per-player vampire state, shared rules and save format |
+| `Vampirizm/Abilities/` | Drain, dash, invisibility, bat form, Blood Rage, and the Orb item, glow and swarm |
+| `Vampirizm/Building/`, `Hunts/` | Coffins, Blood Altar, Heart of Darkness and Blood Hunts |
+| `Vampirizm/Feeding/`, `Items/`, `Conversion/` | Donors, blood foods and essences, and the conversion ritual |
+| `Vampirizm/Combat/`, `Creatures/`, `Effects/` | Damage and friendly creature rules, Halloween serpent, sunlight and status effects |
+| `Vampirizm/Networking/`, `Patches/` | Shared ZDO and RPC integration, and Harmony hooks |
+| `Vampirizm/Audio/`, `Visuals/`, `UI/`, `Controls/` | Sound, presentation, HUD, bindings and menu integration |
+| `Vampirizm/Configuration/`, `Localization/`, `Skills/`, `Commands/` | Config and defaults, EN/RU strings, skills and console commands |
+| `Vampirizm/Assets/` | Embedded icons, food and coffin textures, generated meshes and WAVs |
+| `art/` | Editable coffin and altar art, generators and prompts. The plugin also embeds the two altar maps from `art/blood-altar/`. |
+| `Vampirizm.Tests/` | Executable rule tests and isolated dedicated-server checks |
+| `docs/design/`, `publish/` | Design notes, player screenshots and release packaging |
 
 The plugin installs each Harmony patch class on its own. If one patch fails because a game method signature changed, the error is logged and the other systems still load.
 

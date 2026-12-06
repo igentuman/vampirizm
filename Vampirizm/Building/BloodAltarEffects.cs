@@ -97,7 +97,7 @@ namespace Vampirizm.Building
 
         private static void CreateRedGlints(Transform parent)
         {
-            Material material = CopyMaterial("Pickable_Thistle", "light_glow", "Blood altar red glints");
+            Material material = CreateGlintMaterial("Blood altar red glints");
             if (material == null) return;
             ParticleSystem particles = CreateSystem(parent, "Red glints", material, new Vector3(0f, 1.02f, 0f), 24);
             var main = particles.main;
@@ -117,7 +117,7 @@ namespace Vampirizm.Building
             SetNoise(particles, .025f);
         }
 
-        private static ParticleSystem CreateSystem(Transform parent, string name, Material material, Vector3 position, int limit)
+        internal static ParticleSystem CreateSystem(Transform parent, string name, Material material, Vector3 position, int limit)
         {
             var go = new GameObject(name) { layer = parent.gameObject.layer };
             go.transform.SetParent(parent, false);
@@ -190,6 +190,9 @@ namespace Vampirizm.Building
             noise.quality = ParticleSystemNoiseQuality.Low;
         }
 
+        internal static Material CreateGlintMaterial(string name) =>
+            CopyMaterial("Pickable_Thistle", "light_glow", name);
+
         private static Material CopyMaterial(string prefabName, string materialName, string name)
         {
             GameObject source = PrefabManager.Instance.GetPrefab(prefabName);
@@ -205,7 +208,7 @@ namespace Vampirizm.Building
                     if (copy.HasProperty("_ZFadeDistance")) copy.SetFloat("_ZFadeDistance", .15f);
                     return copy;
                 }
-            Plugin.Warn($"Blood altar ambience could not find {prefabName}/{materialName}; skipping that particle layer.");
+            Plugin.Warn($"Could not find {prefabName}/{materialName} for {name}; skipping that particle layer.");
             return null;
         }
     }

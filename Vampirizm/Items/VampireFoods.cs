@@ -37,7 +37,7 @@ namespace Vampirizm.Items
                 Buffs = new[] { global::Skills.SkillType.Run } },
             new Definition { Id = TartareId, Name = "item_vampirizm_hunters_tartare", Description = "item_vampirizm_hunters_tartare_description", Icon = "hunters_tartare", Station = "piece_preptable", Blood = 30f,
                 Model = "MinceMeatSauce", Tint = new Color(0.85f, 0.25f, 0.3f), Textures = new[] { Tex("MinceMeatSauce_d", "tex_hunters_tartare") },
-                Ingredients = new[] { "WolfMeat", "Bloodbag", "Onion" }, Amounts = new[] { 1, 1, 1 },
+                Ingredients = new[] { "WolfMeat", "Bloodbag" }, Amounts = new[] { 1, 1, 1 },
                 Buffs = new[] { global::Skills.SkillType.Swords, global::Skills.SkillType.Knives, global::Skills.SkillType.Spears, global::Skills.SkillType.Bows } },
             new Definition { Id = PuddingId, Name = "item_vampirizm_black_blood_pudding", Description = "item_vampirizm_black_blood_pudding_description", Icon = "black_blood_pudding", Station = "piece_cauldron", Blood = 35f,
                 Model = "BloodPudding", Tint = new Color(0.45f, 0.25f, 0.3f), Textures = new[] { Tex("bloodpudding_d", "tex_black_blood_pudding") },

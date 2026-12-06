@@ -148,8 +148,14 @@ namespace Vampirizm.Creatures
         private Vector3 _normalScale;
         private SerpentHeads _heads;
         private float _nextTransformRequest;
+        private bool _soundsApplied;
 
-        private void Start() => Initialize();
+        private void Start()
+        {
+            Initialize();
+            if (_view.GetZDO()?.GetBool(SerpentHalloween.TransformedKey) == true)
+                ApplyBossSounds();
+        }
 
         private void Initialize()
         {
@@ -192,6 +198,7 @@ namespace Vampirizm.Creatures
 
         private void ApplyBossSettings()
         {
+            ApplyBossSounds();
             if (!_character.m_boss)
             {
                 EnemyHud.instance?.RemoveCharacterHud(_character);
@@ -206,6 +213,13 @@ namespace Vampirizm.Creatures
             if (ZNet.instance.IsServer() && ZoneSystem.instance != null &&
                 !ZoneSystem.instance.GetGlobalKey(SerpentHalloween.SpawnedKey))
                 ZoneSystem.instance.SetGlobalKey(SerpentHalloween.SpawnedKey);
+        }
+
+        private void ApplyBossSounds()
+        {
+            if (_soundsApplied) return;
+            Audio.SerpentSounds.Apply(_character, _ai);
+            _soundsApplied = true;
         }
 
         private void FixedUpdate() => Regenerate(Time.fixedDeltaTime);
