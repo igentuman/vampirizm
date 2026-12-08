@@ -50,6 +50,7 @@ namespace Vampirizm
             VampireFoods.Register();
             VampireOrb.Register();
             Building.Coffins.Register();
+            Building.BloodBath.Register();
             Building.HeartOfDarkness.Register();
             Building.TrophyStand.Register();
             Building.BloodAltar.Register();

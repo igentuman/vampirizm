@@ -2,6 +2,12 @@
 
 ## 1.0.0
 
+- Added missing building parts sounds
+- Added the Blood Bath grants vampires 2 comfort.
+
+
+## 1.0.0
+
 - Project refactored
 - Fixed issue when mobs are not attacking vampuire
 - Introduced trohpy stands

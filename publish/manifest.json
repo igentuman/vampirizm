@@ -1,6 +1,6 @@
 {
   "name": "Vampirizm",
-  "version_number": "0.9.0",
+  "version_number": "1.0.0",
   "website_url": "https://github.com/igentuman/vampirizm",
   "description": "Become a vampire: live on blood, fear sunlight and silver, unlock Blood Rage, dash, invisibility and bat form, and make Blood Altar sacrifices for permanent stat boosts. Server-synced config.",
   "dependencies": [

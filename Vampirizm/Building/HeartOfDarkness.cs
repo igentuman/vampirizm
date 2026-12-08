@@ -46,6 +46,7 @@ namespace Vampirizm.Building
                 wear.m_noSupportWear = false;
                 wear.m_burnable = false;
                 wear.m_supports = false;
+                StonePieceSounds.Apply(piece, wear);
 
                 prefab.AddComponent<HeartOfDarkness>();
                 HeartOfDarknessVisual.Build(prefab);

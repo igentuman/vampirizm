@@ -51,6 +51,7 @@
         <EmbeddedResource Include="Assets/BloodAltar/blood_altar.png" LogicalName="Vampirizm.Assets.blood_altar.png" />
         <EmbeddedResource Include="../art/trophy-stand/trophy_stand*.png;../art/trophy-stand/trophy_stand.mesh.json" LogicalName="Vampirizm.Assets.%(Filename)%(Extension)" />
         <EmbeddedResource Include="Assets/heart_of_darkness.png" LogicalName="Vampirizm.Assets.heart_of_darkness.png" />
+        <EmbeddedResource Include="Assets/blood_bath.png" LogicalName="Vampirizm.Assets.blood_bath.png" />
         <EmbeddedResource Include="Assets/BloodAltar/blood_altar.json" LogicalName="Vampirizm.Assets.blood_altar.mesh.json" />
         <EmbeddedResource Include="../art/blood-altar/blood_altar.png" Link="Assets/BloodAltar/blood_altar.diffuse.png" LogicalName="Vampirizm.Assets.blood_altar.diffuse.png" />
         <EmbeddedResource Include="../art/blood-altar/blood_altar_normal.png" Link="Assets/BloodAltar/blood_altar.normal.png" LogicalName="Vampirizm.Assets.blood_altar.normal.png" />

@@ -7,7 +7,7 @@ using Vampirizm.Networking;
 namespace Vampirizm.Patches
 {
     [HarmonyPatch]
-    internal static class CoffinComfortPatches
+    internal static class VampireComfortPatches
     {
         [ThreadStatic] private static Player _comfortPlayer;
 
@@ -29,14 +29,15 @@ namespace Vampirizm.Patches
             bool isVampire = player != null && VampireNetwork.IsVampire(player);
 
             // Filter before vanilla sorts and selects one piece per comfort group.
-            // This preserves the comfort of ordinary beds and fires in those groups.
+            // This preserves the comfort of ordinary pieces in the same groups.
             for (int i = __result.Count - 1; i >= 0; i--)
             {
                 Piece piece = __result[i];
                 if (piece == null) continue;
                 bool unavailableHeart = piece.TryGetComponent(out HeartOfDarkness heart) && (!isVampire || !heart.IsPlaced);
                 bool unavailableCoffin = !isVampire && piece.GetComponent<CoffinBed>() != null;
-                if (unavailableHeart || unavailableCoffin)
+                bool unavailableBath = !isVampire && piece.m_name == BloodBath.PieceName;
+                if (unavailableHeart || unavailableCoffin || unavailableBath)
                     __result.RemoveAt(i);
             }
         }

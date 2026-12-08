@@ -47,6 +47,7 @@ namespace Vampirizm.Building
                 wear.m_comOffset = Vector3.up * .10f;
                 wear.m_noRoofWear = false;
                 wear.m_burnable = false;
+                StonePieceSounds.Apply(piece, wear);
 
                 var stand = prefab.AddComponent<ItemStand>();
                 stand.m_name = NameKey;
