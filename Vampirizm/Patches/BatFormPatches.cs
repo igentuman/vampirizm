@@ -7,6 +7,11 @@ namespace Vampirizm.Patches
     [HarmonyPatch]
     internal static class BatFormPatches
     {
+        [HarmonyPrefix, HarmonyPatch(typeof(Player), nameof(Player.StartEmote))]
+        private static bool BeforeStartEmote(Player __instance, string emote)
+            => __instance != Player.m_localPlayer || emote != "sit" ||
+               __instance.GetComponent<VampireController>()?.BatForm.BlocksSit != true;
+
         [HarmonyPrefix, HarmonyPatch(typeof(Humanoid), nameof(Humanoid.UseItem))]
         private static bool BeforeUseItem(Humanoid __instance)
             => !(__instance is Player player && player == Player.m_localPlayer &&

@@ -136,7 +136,9 @@ namespace Vampirizm.Networking
             state.SetGlue(state.Held && !batBite && DrainRules.CanLift(DonorRegistry.PrefabId(victim)) ? attacker : ZDOID.None);
             if (tick <= DrainRules.ClaimTick) return DrainStatus.Ok;
 
+            ZDO victimZdo = view.GetZDO();
             float before = victim.GetHealth();
+            float hpLostBefore = victimZdo.GetFloat(VampireNetwork.HpLostKey);
             var hit = new HitData();
             float requestedDamage = batBite ? settings.BatBiteDamage.Value : settings.BiteDamage.Value;
             requestedDamage *= VampireDamageRules.DrainMultiplier(vampirismLevel, bloodMagicLevel);
@@ -149,16 +151,22 @@ namespace Vampirizm.Networking
             hit.m_point = victim.GetCenterPoint();
             hit.m_dir = (victim.transform.position - ZDOMan.instance.GetZDO(attacker).GetPosition()).normalized;
             victim.Damage(hit);
-            float dealt = Mathf.Max(0f, before - victim.GetHealth());
+            float after = victim.GetHealth();
+            float dealt = Mathf.Max(0f, before - after);
+            if (after <= 0f)
+            {
+                // The lifetime limit can kill the victim after the hit has dealt its damage.
+                float trackedDamage = victimZdo.GetFloat(VampireNetwork.HpLostKey) - hpLostBefore;
+                if (trackedDamage > 0f) dealt = Mathf.Min(dealt, trackedDamage);
+            }
             blood = batBite
                 ? settings.BatBiteBlood.Value * Mathf.Clamp01(dealt / Mathf.Max(0.1f, requestedDamage))
                 : DrainRules.Blood(dealt, settings.BloodPerDamage.Value);
 
-            ZDO victimZdo = view.GetZDO();
             float drained = victimZdo.GetFloat(DrainedKey) + dealt;
             victimZdo.Set(DrainedKey, drained);
             xpAllowed = drained <= victim.GetMaxHealth();
-            died = victim.IsDead() || victim.GetHealth() <= 0f;
+            died = victim.IsDead() || after <= 0f;
             if (died) state.Release();
             return DrainStatus.Ok;
         }

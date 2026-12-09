@@ -12,9 +12,11 @@ namespace Vampirizm.Networking
         internal const string BloodRageKey = "com.igentuman.vampirizm.bloodrage";
         internal const string VampireKey = "com.igentuman.vampirizm.vampire";
         internal const string BloodKey = "com.igentuman.vampirizm.blood";
+        internal const string HpLostKey = "com.igentuman.vampirizm.hp_lost";
         internal const string LevelKey = "com.igentuman.vampirizm.level";
         internal const string InvisibleKey = "com.igentuman.vampirizm.invisible";
         internal const string BatFormKey = "com.igentuman.vampirizm.batform";
+        internal const string BatTransitionKey = "com.igentuman.vampirizm.battransition";
         internal const string DrinkTargetKey = "com.igentuman.vampirizm.drinktarget";
         private static readonly KeyValuePair<int, int> DrinkTargetHash = ZDO.GetHashZDOID(DrinkTargetKey);
 
@@ -129,6 +131,13 @@ namespace Vampirizm.Networking
             if (view == null || !view.IsValid() || !view.IsOwner()) return;
             ZDO zdo = view.GetZDO();
             if (zdo.GetBool(BatFormKey) != active) zdo.Set(BatFormKey, active);
+        }
+
+        internal static void SetBatTransition(ZNetView view, long transition)
+        {
+            if (view == null || !view.IsValid() || !view.IsOwner()) return;
+            ZDO zdo = view.GetZDO();
+            if (zdo.GetLong(BatTransitionKey) != transition) zdo.Set(BatTransitionKey, transition);
         }
 
         internal static bool IsBatForm(Player player)

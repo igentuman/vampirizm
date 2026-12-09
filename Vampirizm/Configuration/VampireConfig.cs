@@ -234,7 +234,7 @@ namespace Vampirizm.Configuration
                 "Comma-separated vanilla effect prefabs spawned at the ritual's climax. Empty disables them.");
             EitrLevel = Bind(config, "Eitr", "Unlock level", 50f, 0f, 100f, "Vampirism skill level that grants a passive eitr bar.");
             EitrBase = Bind(config, "Eitr", "Base eitr", 50f, 0f, 1000f, "Maximum eitr at the unlock level.");
-            EitrPerLevel = Bind(config, "Eitr", "Eitr per level", 5f, 0f, 100f, "Additional maximum eitr per skill level above the unlock level.");
+            EitrPerLevel = Bind(config, "Eitr", "Eitr per level", 1.5f, 0f, 100f, "Additional maximum eitr per skill level above the unlock level.");
             EitrRegenBase = Bind(config, "Eitr", "Base regen", 1f, 0f, 100f,
                 "Eitr restored per second at the unlock level. Replaces the vanilla rate; armor and status effect bonuses still apply.");
             EitrRegenBonus = Bind(config, "Eitr", "Regen bonus", 1f, 0f, 100f, "Additional eitr per second for every regen step.");

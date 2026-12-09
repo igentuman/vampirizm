@@ -10,7 +10,7 @@ namespace Vampirizm.Items
     {
         internal const string PrefabName = "VampirizmBloodyStew";
         internal const float Blood = 35f;
-        internal const float Duration = 25f * 60f;
+        internal const float Duration = 30f * 60f;
         private static readonly Color Tint = new Color(0.9f, 0.3f, 0.3f);
 
         internal static bool IsStew(ItemDrop.ItemData item)
@@ -36,8 +36,7 @@ namespace Vampirizm.Items
                 {
                     new RequirementConfig("DeerMeat", 1),
                     new RequirementConfig("RawMeat", 1),
-                    new RequirementConfig("BjornMeat", 1),
-                    new RequirementConfig("Bloodbag", 1)
+                    new RequirementConfig("BjornMeat", 1)
                 }
             };
             var item = new CustomItem(PrefabName, "SerpentStew", config);

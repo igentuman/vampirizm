@@ -49,7 +49,7 @@ namespace Vampirizm.Building
         {
             _root = _player.transform.position;
             var controller = _player.GetComponent<VampireController>();
-            controller?.Drain?.End(); controller?.Dash?.End(); controller?.BatForm?.End(false);
+            controller?.Drain?.End(); controller?.Dash?.End(); controller?.BatForm?.End();
             controller?.Invisibility?.End(false); controller?.BloodRage?.End(); controller?.Orb?.End(false);
             _rig = _player.transform.Find("Visual");
             if (_rig != null) _original = _rig.localPosition;

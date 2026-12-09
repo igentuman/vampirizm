@@ -9,7 +9,7 @@ New to the mod? Read the simple **[Player Guide](PLAYER_GUIDE.md)**.
 - **Vampire state and skill.** A new `Vampirism` skill (0–100) that grows by drinking blood. It is saved with the character and synced to other players.
 - **Vampire appearance.** Red eyes and small ivory fangs on both vanilla character models, visible to other players. Curing restores the normal appearance.
 - **Blood instead of food.** Vampires cannot eat food. Maximum health, stamina and regeneration come from stored blood. Meads still work. Blood drains slowly over time.
-- **Passive eitr.** From Vampirism level 50 you get an eitr bar that grows with the skill: 300 eitr and 11 eitr/s at level 100.
+- **Passive eitr.** Vampirism grants 50 eitr at level 50 and reaches 125 eitr and 11 eitr/s at level 100.
 - **Blood HUD.** A vertical blood bar with a blood drop icon sits right of the health bar and forsaken power and matches the health bar size. It pulses when blood is low.
 - **Drinking from items.** Raw meat and blood items can be drunk from the inventory or hotbar.
 - **Bite.** Drink blood directly from living creatures with a bare-handed bite. Works in multiplayer.
@@ -68,7 +68,7 @@ After you turn, your food is cleared and you start with 25% of your blood capaci
   - Every 10 seconds you regenerate 0.04 × blood HP.
   - Drinking does not heal you instantly.
 - **Eitr.** The skill gives eitr starting at level 50.
-  - max eitr = 50 + 5 × (skill level − 50), so 300 at level 100
+  - max eitr = 50 + 1.5 × (whole skill level − 50), so 125 at level 100
   - regen = 1 + 1 per 5 levels above 50 eitr/s, so 11/s at level 100. It does not depend on stored blood.
   - This rate replaces vanilla's base eitr regen. Magic armor regen bonuses and status effects still multiply it, and it pauses for 1 s after you use eitr, as in vanilla.
 - **Drain.** You lose 3 blood per minute while playing. At zero blood you keep only your base HP and stamina.
@@ -239,12 +239,13 @@ Unlocked abilities appear as icons in the bottom-left corner of the HUD. Icons t
 
 - **Invisibility.**
   - Other players can't see you, and mobs and bosses won't target you. You see yourself as semi-transparent.
-  - It ends when you attack, use an item, take damage, bite, dash, die or teleport, or when you press the key again.
+  - Sprint speed is reduced by 15% while invisible.
+  - It ends when you interact with an object using Use (`E` by default), attack, use an item, take damage, bite, dash, die or teleport, or when you press the ability key again.
   - A puff of smoke and a ghostly sound mark the moment you fade or reappear. Other players see and hear it too.
 - **Bat form.**
   - You turn into a bat and fly. Movement keys steer, jump climbs and crouch descends.
-  - Hold sprint to fly twice as fast. Sprinting in the air costs no stamina.
-  - The bat squeaks and flaps its wings now and then, and a magic puff with a screech marks each transformation. Other players see and hear it too.
+  - Hold sprint to fly twice as fast at a base cost of 1 stamina per second. When stamina runs out, you return to normal flight speed.
+  - Both transformations take two seconds. Swirling particles warn for the first second, then a wing-like arm sweep and a burst of crimson sparks mark the change. Reverting reveals the player with arms spread before they settle. In midair, the fall starts when the player reappears, and Valheim measures fall damage from that height.
   - Items, interaction, building, attacks, parry and dodge are blocked.
   - Armor pieces grant no armor or direct damage resistance in bat form. Current and maximum health carry over when you transform.
   - Secondary attack pulls you toward the nearest visible bite target within 4 m, measured between bodies. It can pull you up or down and stops at obstacles. The bite deals 20 base damage, multiplied by Vampirism (×1–5) and Blood magic (×1–2), and restores up to 5 blood per tick.
@@ -256,7 +257,7 @@ Rebind the abilities in **Settings → Controls** (rows named "Vampire: …"). G
 
 Crafted at a **Galdr table** (level 2) from 10 Ruby, 5 Eitr and 1 Surtling core. Upgrades add 5 Ruby and 5 Eitr per level, up to quality 3. The required table level is capped at what the Galdr table can reach, so the top quality stays craftable. Repaired at the Galdr table.
 
-Hold it in the right hand (the left hand stays free for a shield or torch). Only vampires can cast. Each cast costs **55 eitr** at base. The Blood magic discount is applied first (up to 33%), then the cost is rounded down. You can cast with exactly that much eitr. With the default settings, at zero Blood magic and without eitr bonuses, your capacity reaches 55 at Vampirism level 51. Each cast plays the use animation, uses 1 durability and raises Blood magic. Bat bites raise Blood magic too.
+Hold it in the right hand (the left hand stays free for a shield or torch). Only vampires can cast. Each cast costs **55 eitr** at base. The Blood magic discount is applied first (up to 33%), then the cost is rounded down. You can cast with exactly that much eitr. With the default settings, at zero Blood magic and without eitr bonuses, Vampirism level 54 gives enough capacity to cast (56 eitr). Each cast plays the use animation, uses 1 durability and raises Blood magic. Bat bites raise Blood magic too.
 
 | Quality | Bats (swarm and shield) | Shield time | Durability |
 |---|---|---|---|
@@ -331,12 +332,14 @@ Item and creature lists are comma-separated, case-sensitive Valheim prefab IDs.
 
 | Setting | Default | Scope | Description |
 |---|---|---|---|
-| Unlock level | `50` | server | Skill level that grants the eitr bar. Below it, a vampire has no eitr. |
+| Unlock level | `50` | server | Skill level that first grants passive eitr. |
 | Base eitr | `50` | server | Max eitr at the unlock level. |
-| Eitr per level | `5` | server | Extra max eitr per skill level above the unlock level. |
+| Eitr per level | `1.5` | server | Extra max eitr per whole skill level above the unlock level. |
 | Base regen | `1` | server | Eitr per second at the unlock level. Replaces the vanilla rate; armor and status effect bonuses still apply. |
 | Regen bonus | `1` | server | Extra eitr per second for each regen step. |
 | Levels per regen bonus | `5` | server | Skill levels above the unlock level per regen step. |
+
+Existing configs retain their saved values. Set `Eitr per level = 1.5` under `[Eitr]` to use the new curve.
 
 ### `[Feeding]`
 

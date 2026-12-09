@@ -5,17 +5,20 @@ using Vampirizm.Networking;
 
 namespace Vampirizm.Abilities
 {
-    // Keeps the Player/ZDO and its collider intact. Only the rendered model changes; flight
     internal sealed class BatFormAbility
     {
         private static readonly AccessTools.FieldRef<Character, Rigidbody> Body =
             AccessTools.FieldRefAccess<Character, Rigidbody>("m_body");
         private static readonly AccessTools.FieldRef<Character, float> MaxAirAltitude =
             AccessTools.FieldRefAccess<Character, float>("m_maxAirAltitude");
+        private static readonly System.Action<Player, bool> SetCrouch =
+            AccessTools.MethodDelegate<System.Action<Player, bool>>(AccessTools.Method(typeof(Player), "SetCrouch"));
+        private static readonly System.Action<Player> StopEmote =
+            AccessTools.MethodDelegate<System.Action<Player>>(AccessTools.Method(typeof(Player), "StopEmote"));
         private readonly Player _player;
         private readonly VampireController _controller;
-        private GameObject _humanVisual;
-        private GameObject _batVisual;
+        private readonly ZNetView _view;
+        private readonly BatFormVisual _visual;
         private bool _active;
         private bool _oldGravity;
         private bool _rise;
@@ -29,29 +32,35 @@ namespace Vampirizm.Abilities
         private float _nextFlap;
         private bool _remoteBat;
         private bool _remoteSynced;
+        private long _remoteTransition;
+        private bool? _transitionToBat;
+        private float _transitionStartedAt;
 
         internal BatFormAbility(Player player, VampireController controller)
         {
             _player = player;
             _controller = controller;
+            _view = player.GetComponent<ZNetView>();
+            _visual = new BatFormVisual(player);
         }
 
         internal bool Active => _active;
+        internal bool IsTransforming => _transitionToBat.HasValue;
+        internal bool BlocksSit => _active || IsTransforming;
         internal bool OnCooldown => Time.time < _readyAt;
 
         internal void Toggle()
         {
+            if (IsTransforming) return;
             if (_active)
             {
-                End(true);
+                BeginTransition(false);
                 return;
             }
 
             var settings = Plugin.Instance.Settings;
             AbilityBlock block = AbilityRules.Check(_controller.IsActiveVampire, _controller.Level,
                 settings.BatFormLevel.Value, IsBusy(), Time.time, _readyAt, _controller.State.Blood, settings.BatFormCost.Value);
-            if (block == AbilityBlock.None && !_controller.SpendBlood(settings.BatFormCost.Value))
-                block = AbilityBlock.NoBlood;
             if (block != AbilityBlock.None)
             {
                 string message = block == AbilityBlock.Locked
@@ -64,17 +73,33 @@ namespace Vampirizm.Abilities
             }
 
             _controller.Invisibility.End();
+            BeginTransition(true);
+        }
+
+        private void BeginTransition(bool bat)
+        {
+            _transitionToBat = bat;
+            _transitionStartedAt = Time.time;
+            var network = ZNet.instance;
+            if (network != null)
+            {
+                long stamp = network.GetTime().Ticks;
+                VampireNetwork.SetBatTransition(_view, bat ? stamp : -stamp);
+            }
+            _visual.Begin(bat, 0f);
+        }
+
+        private void EnterBatForm()
+        {
             _active = true;
             _drainTimer = 0f;
             Rigidbody body = Body(_player);
             _oldGravity = body.useGravity;
             body.useGravity = false;
-            _humanVisual = _player.GetVisual();
-            _batVisual = CreateBatVisual();
-            if (_humanVisual != null && _batVisual != null) _humanVisual.SetActive(false);
-            if (_batVisual == null) Plugin.Warn("Bat prefab/model is unavailable; flight will retain the player model.");
-            VampireNetwork.SetBatForm(_player.GetComponent<ZNetView>(), true);
-            PlayTransformation(true);
+            MaxAirAltitude(_player) = _player.transform.position.y;
+            ClearHumanPose();
+            VampireNetwork.SetBatForm(_view, true);
+            PlayTransformationSound(true);
             ScheduleAmbient();
             _player.Message(MessageHud.MessageType.TopLeft, "$vampirizm_batform_on");
         }
@@ -93,19 +118,47 @@ namespace Vampirizm.Abilities
 
         internal void Update(float dt)
         {
-            if (!_active)
+            if (_player != Player.m_localPlayer && !_active && !IsTransforming)
             {
                 UpdateRemoteVisual();
                 if (_remoteBat) UpdateAmbient(false);
                 return;
             }
+            if (!_active && !IsTransforming) return;
             if (!_controller.IsActiveVampire || !_controller.CanChange || _player.IsDead() ||
                 _player.IsTeleporting() || _player.IsStaggering() || _player.IsSwimming())
             {
-                End(false);
+                End();
                 return;
             }
 
+            if (_transitionToBat is bool bat)
+            {
+                float elapsed = Time.time - _transitionStartedAt;
+                if (bat != _active && elapsed >= BatFormVisual.RevealAt(bat))
+                {
+                    if (bat)
+                    {
+                        if (IsBusy())
+                        {
+                            End();
+                            _player.Message(MessageHud.MessageType.TopLeft, "$vampirizm_bat_busy");
+                            return;
+                        }
+                        if (!_controller.SpendBlood(Plugin.Instance.Settings.BatFormCost.Value))
+                        {
+                            End();
+                            _player.Message(MessageHud.MessageType.TopLeft, "$vampirizm_ability_no_blood");
+                            return;
+                        }
+                        EnterBatForm();
+                    }
+                    else LeaveBatForm(true);
+                }
+                if (elapsed >= BatFormVisual.Duration) ClearTransition();
+            }
+
+            if (!_active) return;
             float rate = Plugin.Instance.Settings.BatFormDrainPerMinute.Value;
             rate *= 2;
             if (rate > 0f)
@@ -117,20 +170,31 @@ namespace Vampirizm.Abilities
                     _drainTimer = 0f;
                     if (!_controller.SpendBlood(rate * elapsed / 60f) || _controller.State.Blood <= 0f)
                     {
-                        End(true);
+                        FinishWhenOutOfBlood();
                         return;
                     }
                 }
             }
             else if (_controller.State.Blood <= 0f)
             {
-                End(true);
+                FinishWhenOutOfBlood();
                 return;
             }
             UpdateAmbient(true);
         }
 
-        internal void FixedStep()
+        private void FinishWhenOutOfBlood()
+        {
+            // Complete the current reveal before starting the reverse animation.
+            if (!IsTransforming) BeginTransition(false);
+        }
+
+        internal void UpdateVisual()
+        {
+            if (_visual.Update() && _player != Player.m_localPlayer) PlayTransformationSound(false);
+        }
+
+        internal void FixedStep(float dt)
         {
             if (!_active) return;
             Rigidbody body = Body(_player);
@@ -142,25 +206,39 @@ namespace Vampirizm.Abilities
                 body.linearVelocity = Vector3.zero;
                 return;
             }
+            float vertical = (_rise ? 1f : 0f) - (_descend ? 1f : 0f);
+            bool sprinting = _sprint && (_move != Vector3.zero || vertical != 0f) && _player.HaveStamina();
+            if (sprinting) _player.UseStamina(dt*2);
+
             var settings = Plugin.Instance.Settings;
-            float speed = settings.BatFormSpeed.Value * (_sprint ? settings.BatSprintMultiplier.Value : 1f);
+            float speed = settings.BatFormSpeed.Value * (sprinting ? settings.BatSprintMultiplier.Value : 1f);
             Vector3 forward = GameCamera.instance != null ? GameCamera.instance.transform.forward : _player.GetLookDir();
             forward.y = 0f;
             if (forward.sqrMagnitude < 0.001f) forward = _player.transform.forward;
             forward.Normalize();
             Vector3 right = Vector3.Cross(Vector3.up, forward);
             Vector3 horizontal = (forward * _move.z + right * _move.x) * speed;
-            float vertical = (_rise ? 1f : 0f) - (_descend ? 1f : 0f);
             body.linearVelocity = new Vector3(horizontal.x, vertical * speed, horizontal.z);
         }
 
-        internal void End(bool effect)
+        internal void End()
         {
-            if (!_active)
-            {
-                UpdateRemoteVisual();
-                return;
-            }
+            ClearTransition();
+            if (_active) LeaveBatForm(false);
+            _remoteBat = _remoteSynced = false;
+            _remoteTransition = 0L;
+            _visual.Reset();
+        }
+
+        private void ClearTransition()
+        {
+            if (!IsTransforming) return;
+            _transitionToBat = null;
+            VampireNetwork.SetBatTransition(_view, 0L);
+        }
+
+        private void LeaveBatForm(bool announce)
+        {
             _controller.Drain.End();
             _active = false;
             if (Plugin.Instance != null)
@@ -168,26 +246,27 @@ namespace Vampirizm.Abilities
             _move = Vector3.zero;
             _rise = _descend = _sprint = false;
             _drainTimer = 0f;
-            if (_player != null)
+            if (_player == null) return;
+
+            Rigidbody body = Body(_player);
+            // Valheim measures the fall from its highest point until ground contact.
+            MaxAirAltitude(_player) = _player.transform.position.y;
+            if (body != null)
             {
-                Rigidbody body = Body(_player);
-                if (body != null)
-                {
-                    body.useGravity = _oldGravity;
-                    body.linearVelocity = new Vector3(0f, Mathf.Min(0f, body.linearVelocity.y), 0f);
-                }
-                VampireNetwork.SetBatForm(_player.GetComponent<ZNetView>(), false);
-                if (_humanVisual != null) _humanVisual.SetActive(true);
-                if (_batVisual != null) Object.Destroy(_batVisual);
-                if (effect) PlayTransformation(true);
-                if (effect) _player.Message(MessageHud.MessageType.TopLeft, "$vampirizm_batform_off");
+                body.useGravity = _oldGravity;
+                body.linearVelocity = new Vector3(0f, Mathf.Min(0f, body.linearVelocity.y), 0f);
             }
-            _batVisual = null;
+            ClearHumanPose();
+            VampireNetwork.SetBatForm(_view, false);
+            if (announce)
+            {
+                PlayTransformationSound(true);
+                _player.Message(MessageHud.MessageType.TopLeft, "$vampirizm_batform_off");
+            }
         }
 
-        private void PlayTransformation(bool local)
+        private void PlayTransformationSound(bool local)
         {
-            BatTransformationEffect.Play(_player.transform.position);
             var settings = Plugin.Instance?.Settings;
             if (settings != null) EffectSpawner.SpawnAll(settings.BatTransformSounds.Value, _player.GetCenterPoint(), local);
         }
@@ -221,138 +300,38 @@ namespace Vampirizm.Abilities
                _player.InAttack() || _player.InDodge() || _player.IsStaggering() || _player.IsAttached() ||
                _player.IsSwimming() || _player.IsTeleporting() || _player.InEmote() || _player.IsKnockedBack();
 
-        private GameObject CreateBatVisual()
+        private void ClearHumanPose()
         {
-            if (ZNetScene.instance == null) return null;
-            GameObject prefab = ZNetScene.instance.GetPrefab("Bat");
-            GameObject source = FindVisual(prefab);
-            if (source == null)
-            {
-                foreach (GameObject candidate in ZNetScene.instance.m_prefabs)
-                {
-                    if (candidate == null || candidate == prefab ||
-                        candidate.name.IndexOf("bat", System.StringComparison.OrdinalIgnoreCase) < 0) continue;
-                    source = FindVisual(candidate);
-                    if (source != null)
-                    {
-                        Plugin.Warn($"Bat form: using creature prefab '{candidate.name}' for the bat visual.");
-                        break;
-                    }
-                }
-            }
-            if (source == null)
-            {
-                string prefabName = prefab != null ? prefab.name : "<missing>";
-                Plugin.Warn($"Bat form: no Visual model found (Bat prefab: {prefabName}).");
-                return null;
-            }
-            GameObject visual = Object.Instantiate(source, _player.transform);
-            visual.name = "VampirizmBatVisual";
-            visual.transform.localPosition = Vector3.zero;
-            visual.transform.localRotation = Quaternion.identity;
-            visual.transform.localScale *= 2f;
-            SetLayerRecursively(visual.transform, _player.gameObject.layer);
-            visual.SetActive(true);
-            foreach (Collider collider in visual.GetComponentsInChildren<Collider>(true)) collider.enabled = false;
-            foreach (Rigidbody rigidbody in visual.GetComponentsInChildren<Rigidbody>(true)) Object.Destroy(rigidbody);
-            foreach (Animator animator in visual.GetComponentsInChildren<Animator>(true)) animator.enabled = true;
-            return visual;
-        }
-
-        private static GameObject FindVisual(GameObject prefab)
-        {
-            if (prefab == null) return null;
-            Character character = prefab.GetComponent<Character>();
-            GameObject visual = character != null ? character.GetVisual() : null;
-            if (visual != null) return visual;
-            foreach (Transform child in prefab.GetComponentsInChildren<Transform>(true))
-            {
-                if (child != prefab.transform && child.name == "Visual") return child.gameObject;
-            }
-            return null;
-        }
-
-        private static void SetLayerRecursively(Transform transform, int layer)
-        {
-            transform.gameObject.layer = layer;
-            foreach (Transform child in transform) SetLayerRecursively(child, layer);
+            SetCrouch(_player, false);
+            _player.GetZAnim()?.SetBool("crouching", false);
+            if (_view != null && _view.IsValid() && _view.IsOwner()) StopEmote(_player);
         }
 
         private void UpdateRemoteVisual()
         {
-            if (_player == null || _player == Player.m_localPlayer) return;
-            bool bat = VampireNetwork.IsBatForm(_player);
-            if (bat != _remoteBat || !_remoteSynced)
+            if (_player == null || _player == Player.m_localPlayer || _view == null || !_view.IsValid()) return;
+            ZDO zdo = _view.GetZDO();
+            bool bat = zdo.GetBool(VampireNetwork.BatFormKey);
+            long transition = zdo.GetLong(VampireNetwork.BatTransitionKey);
+            if (!_remoteSynced || transition != _remoteTransition)
             {
-                if (_remoteSynced && Plugin.Instance != null) PlayTransformation(false);
-                if (bat && Plugin.Instance != null) ScheduleAmbient();
-                _remoteBat = bat;
-                _remoteSynced = true;
+                if (transition != 0L && transition != long.MinValue && ZNet.instance != null)
+                {
+                    // Align once with the sender. The game clock can be adjusted mid-animation.
+                    long elapsedTicks = ZNet.instance.GetTime().Ticks - System.Math.Abs(transition);
+                    float elapsed = Mathf.Max(0f, elapsedTicks / (float)System.TimeSpan.TicksPerSecond);
+                    if (elapsed < BatFormVisual.Duration) _visual.Begin(transition > 0L, elapsed);
+                    else _visual.SetImmediate(bat);
+                }
+                else if (transition != 0L || !_remoteSynced || (_remoteTransition > 0L) != bat ||
+                    !_visual.HasModel(bat)) _visual.SetImmediate(bat);
             }
-            if (bat == (_batVisual != null)) return;
-            if (bat)
-            {
-                _humanVisual = _player.GetVisual();
-                _batVisual = CreateBatVisual();
-                if (_humanVisual != null && _batVisual != null) _humanVisual.SetActive(false);
-            }
-            else
-            {
-                if (_humanVisual != null) _humanVisual.SetActive(true);
-                if (_batVisual != null) Object.Destroy(_batVisual);
-                _batVisual = null;
-            }
-        }
-    }
+            else if (transition == 0L && bat != _remoteBat) _visual.SetImmediate(bat);
 
-    internal static class BatTransformationEffect
-    {
-        internal static void Play(Vector3 position)
-        {
-            Material material = SmokeParticleMaterial.GetMaterial();
-            if (material == null) return;
-            var root = new GameObject("VampirizmBatTransformation");
-            root.transform.position = position + Vector3.up * 0.8f;
-            var particles = root.AddComponent<ParticleSystem>();
-            particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            var main = particles.main;
-            main.duration = 0.2f;
-            main.loop = false;
-            main.playOnAwake = false;
-            main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(1.1f, 1.7f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(0.25f, 0.7f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.85f, 1.35f);
-            main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
-            main.startColor = new ParticleSystem.MinMaxGradient(
-                new Color(0.22f, 0.17f, 0.27f, 0.24f), new Color(0.34f, 0.23f, 0.29f, 0.32f));
-            main.gravityModifier = -0.025f;
-            main.maxParticles = 18;
-            var emission = particles.emission;
-            emission.rateOverTime = 0f;
-            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 18) });
-            var shape = particles.shape;
-            shape.shapeType = ParticleSystemShapeType.Sphere;
-            shape.radius = 0.55f;
-            var size = particles.sizeOverLifetime;
-            size.enabled = true;
-            size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 0.6f, 1f, 2f));
-            var gradient = new Gradient();
-            gradient.SetKeys(
-                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
-                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.12f),
-                    new GradientAlphaKey(0.5f, 0.5f), new GradientAlphaKey(0f, 1f) });
-            var color = particles.colorOverLifetime;
-            color.enabled = true;
-            color.color = new ParticleSystem.MinMaxGradient(gradient);
-            var renderer = root.GetComponent<ParticleSystemRenderer>();
-            renderer.sharedMaterial = material;
-            renderer.renderMode = ParticleSystemRenderMode.Billboard;
-            renderer.sortMode = ParticleSystemSortMode.Distance;
-            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            renderer.receiveShadows = false;
-            particles.Play();
-            Object.Destroy(root, 2f);
+            if (bat && (!_remoteSynced || !_remoteBat)) ScheduleAmbient();
+            _remoteBat = bat;
+            _remoteSynced = true;
+            _remoteTransition = transition;
         }
     }
 }

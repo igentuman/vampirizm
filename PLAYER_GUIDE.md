@@ -83,15 +83,15 @@ Higher skill gives you:
 
 - **A bigger blood bar** (more health and stamina when full).
 - **Stronger fists.** Your bare hands hit up to 5 times harder at max skill.
-- **Eitr (magic).** Starting at Vampirism level 50, you gain an Eitr bar that grows as your skill increases.
+- **Eitr (magic).** Vampirism gives you 50 Eitr at level 50, then adds 1.5 per level up to 125 at level 100.
 - **New powers:**
 
 | Level | Power | Key | What it does |
 |---|---|---|---|
 | 10 | **Dash** | `Left Alt` | Quick jump forward. Costs a bit of blood. |
 | 20 | **Blood Rage** | Q | 25 blood for 90 seconds of +20 Run, Jump, Dodge, Blocking, Unarmed, Swim and Sneak. 25% higher jumps, claws, animated cosmetic wings and red glint; status icon shows remaining time. 60-second cooldown after exit. |
-| 25 | **Invisibility** | `H` | Monsters ignore you and players can't see you. Attacking or getting hit ends it. Uses blood while on. |
-| 50 | **Bat form** | `B` | Turn into a bat and fly. Jump to go up, crouch to go down, sprint to fly faster. Bite from the air. Uses blood while on. |
+| 25 | **Invisibility** | `H` | Monsters ignore you and players can't see you. Sprint 15% slower. Attacking, getting hit or interacting with an object (`E` by default) ends it. Uses blood while on. |
+| 50 | **Bat form** | `B` | Turn into a bat and fly. Jump to go up, crouch to go down, sprint to fly faster for 1 stamina per second. Bite from the air. Uses blood while on. |
 
 Creatures start ignoring you at these Vampirism levels:
 
@@ -159,7 +159,7 @@ Vampires can drink up to ten jars of each kind. The jar tooltip shows your progr
 
 ## Orb of Vampire
 
-Craft the **Orb of Vampire** at a Galdr table (level 2): 10 Ruby, 5 Eitr, 1 Surtling core. Upgrade it twice for more bats and a longer shield. Hold it like a one-handed weapon. Only vampires can use it. A cast costs **55 eitr** at base, reduced by Blood magic and rounded down. At zero Blood magic, your natural eitr reaches 55 at Vampirism level 51. Food and effects that add eitr can let you cast earlier.
+Craft the **Orb of Vampire** at a Galdr table (level 2): 10 Ruby, 5 Eitr, 1 Surtling core. Upgrade it twice for more bats and a longer shield. Hold it like a one-handed weapon. Only vampires can use it. A cast costs **55 eitr** at base, reduced by Blood magic and rounded down. At zero Blood magic, Vampirism level 54 gives enough passive eitr to cast. Food and effects that add eitr can let you cast earlier.
 
 ![Orb of Vampire](publish/images/orb_of_vampire.png) ![Holding the Orb of Vampire](publish/images/orb_of_vampire_look.png)
 
@@ -203,6 +203,8 @@ You stay a vampire when you die, but you **lose half your blood**.
 
 ![Wooden coffin](publish/images/wooden_coffin.png)
 ![Vampire's coffin](publish/images/vampires_coffin.png)
+
+- **Build a Blood Bath.** Hammer → Furniture, near a workbench. It costs 20 Black marble, 5 Sap and 5 Giant blood sacks. It requires no fuel and grants vampires 2 comfort under normal shelter rules. It shares the Leisure comfort group with the Hot tub.
 - **Bats are your friends.** Cave bats never attack you.
 
 ## Quick tips for new vampires

@@ -31,17 +31,17 @@ namespace Vampirizm.Items
 
         private static readonly Definition[] Foods =
         {
-            new Definition { Id = JerkyId, Name = "item_vampirizm_crimson_jerky", Description = "item_vampirizm_crimson_jerky_description", Icon = "crimson_jerky", Station = "piece_preptable", Blood = 20f,
+            new Definition { Id = JerkyId, Name = "item_vampirizm_crimson_jerky", Description = "item_vampirizm_crimson_jerky_description", Icon = "crimson_jerky", Station = "piece_preptable", Blood = 25f,
                 Model = "WolfJerky", Tint = new Color(0.9f, 0.3f, 0.35f), Textures = new[] { Tex("WolfJerky_d", "tex_crimson_jerky") },
                 Ingredients = new[] { "DeerMeat", "Bloodbag" }, Amounts = new[] { 2, 1 },
                 Buffs = new[] { global::Skills.SkillType.Run } },
             new Definition { Id = TartareId, Name = "item_vampirizm_hunters_tartare", Description = "item_vampirizm_hunters_tartare_description", Icon = "hunters_tartare", Station = "piece_preptable", Blood = 30f,
                 Model = "MinceMeatSauce", Tint = new Color(0.85f, 0.25f, 0.3f), Textures = new[] { Tex("MinceMeatSauce_d", "tex_hunters_tartare") },
-                Ingredients = new[] { "WolfMeat", "Bloodbag" }, Amounts = new[] { 1, 1, 1 },
+                Ingredients = new[] { "WolfMeat", "Bloodbag" }, Amounts = new[] { 1, 1 },
                 Buffs = new[] { global::Skills.SkillType.Swords, global::Skills.SkillType.Knives, global::Skills.SkillType.Spears, global::Skills.SkillType.Bows } },
             new Definition { Id = PuddingId, Name = "item_vampirizm_black_blood_pudding", Description = "item_vampirizm_black_blood_pudding_description", Icon = "black_blood_pudding", Station = "piece_cauldron", Blood = 35f,
                 Model = "BloodPudding", Tint = new Color(0.45f, 0.25f, 0.3f), Textures = new[] { Tex("bloodpudding_d", "tex_black_blood_pudding") },
-                Ingredients = new[] { "GiantBloodSack", "BarleyFlour", "Cloudberry" }, Amounts = new[] { 1, 2, 2 },
+                Ingredients = new[] { "GiantBloodSack", "BarleyFlour", "Cloudberry" }, Amounts = new[] { 2, 1, 2 },
                 Buffs = new[] { global::Skills.SkillType.Blocking } },
             new Definition { Id = JellyId, Name = "item_vampirizm_seeker_blood_jelly", Description = "item_vampirizm_seeker_blood_jelly_description", Icon = "seeker_blood_jelly", Station = "piece_cauldron", Blood = 45f,
                 Model = "RoyalJelly", Tint = new Color(0.95f, 0.3f, 0.35f), Textures = new[] { Tex("Jelly_d", "tex_seeker_blood_jelly"), Tex("JellyOuter", "tex_seeker_blood_jelly_outer") },

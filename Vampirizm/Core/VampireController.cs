@@ -74,6 +74,7 @@ namespace Vampirizm.Core
             _appearance?.Clear();
             Dash?.End();
             Invisibility?.End(false);
+            BatForm?.End();
         }
 
         private void OnDestroy()
@@ -83,7 +84,7 @@ namespace Vampirizm.Core
             Drain?.End();
             Dash?.End();
             Invisibility?.End(false);
-            BatForm?.End(false);
+            BatForm?.End();
             Orb?.End(true);
         }
 
@@ -99,6 +100,7 @@ namespace Vampirizm.Core
                 RecordConversion();
             if (IsLocalOwner)
             {
+                VampireNetwork.SetBatTransition(_view, 0L);
                 VampireNetwork.SetBatForm(_view, false);
                 VampireNetwork.SetDrinkTarget(_view, ZDOID.None);
                 BloodRage.End();
@@ -112,10 +114,10 @@ namespace Vampirizm.Core
             if (Plugin.Instance == null) return;
             if (!IsLocalOwner)
             {
+                BatForm.Update(Time.deltaTime);
                 if (Building.BloodAltarRitualEffect.IsPlaying(_player)) return;
                 BloodRage.UpdateRemote();
                 Invisibility.UpdateRemote();
-                BatForm.Update(Time.deltaTime);
                 DrainVisual.Update();
                 return;
             }
@@ -145,11 +147,13 @@ namespace Vampirizm.Core
             {
                 _appearance?.Update();
                 if (!Building.BloodAltarRitualEffect.IsPlaying(_player)) BloodRage?.UpdateVisual();
+                BatForm?.UpdateVisual();
             }
         }
 
         private void ReadActions()
         {
+            if (BatForm.IsTransforming) return;
             if (VampireInput.Pressed(_player, VampireAction.BloodRage)) BloodRage.Toggle();
             if (VampireInput.Pressed(_player, VampireAction.Dash)) Dash.TryStart();
             if (VampireInput.Pressed(_player, VampireAction.Invisibility))
@@ -194,7 +198,7 @@ namespace Vampirizm.Core
             Drain.End();
             Dash.End();
             Invisibility.End();
-            BatForm.End(false);
+            BatForm.End();
             Orb.End(false);
             SlimeProtection.Remove(_player);
             _sun.Reset();

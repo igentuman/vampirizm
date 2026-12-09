@@ -1,6 +1,14 @@
 # Changelog
 
-## 1.0.0
+## 1.0.2
+
+- Updated bat transformation animation
+- Player takes fall damage if transforming from bat to normal state in mid air
+- Nerfed Eitr level relation to Vampirizm level
+- Player has run speed debuf (15%) in invisibility mode
+
+
+## 1.0.1
 
 - Added missing building parts sounds
 - Added the Blood Bath grants vampires 2 comfort.

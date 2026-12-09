@@ -39,9 +39,16 @@ namespace Vampirizm.Patches
             {
                 controller.BatForm.SetControls(movedir, run);
                 attack = attackHold = false;
+                if (controller.BatForm.IsTransforming) secondaryAttack = secondaryAttackHold = false;
                 block = blockHold = false;
                 dodge = run = autoRun = false;
                 jump = crouch = false;
+                return;
+            }
+            if (controller.BatForm.IsTransforming)
+            {
+                attack = attackHold = secondaryAttack = secondaryAttackHold = block = blockHold = false;
+                crouch = dodge = false;
                 return;
             }
             if (!controller.Dash.Active) return;
@@ -60,7 +67,7 @@ namespace Vampirizm.Patches
             if (controller == null) return;
             controller.Dash.FixedStep(dt);
             Vector3 walkingVelocity = controller.Drain.Active ? __instance.GetComponent<Rigidbody>().linearVelocity : Vector3.zero;
-            controller.BatForm.FixedStep();
+            controller.BatForm.FixedStep(dt);
             controller.Drain.FixedStep(dt, walkingVelocity);
         }
     }

@@ -45,6 +45,22 @@ namespace Vampirizm.Patches
                 player.GetComponent<VampireController>()?.Invisibility.End();
         }
 
+        [HarmonyPrefix, HarmonyPatch(typeof(Player), "Interact", new[] { typeof(GameObject), typeof(bool), typeof(bool) })]
+        private static void BeforeInteract(Player __instance, GameObject go)
+        {
+            if (__instance != Player.m_localPlayer) return;
+            var invisibility = __instance.GetComponent<VampireController>()?.Invisibility;
+            if (invisibility?.Active == true && go != null && go.GetComponentInParent<Interactable>() != null)
+                invisibility.End();
+        }
+
+        [HarmonyPostfix, HarmonyPatch(typeof(Player), "GetRunSpeedFactor")]
+        private static void AfterGetRunSpeedFactor(Player __instance, ref float __result)
+        {
+            if (__instance == Player.m_localPlayer && __instance.GetComponent<VampireController>()?.Invisibility?.Active == true)
+                __result *= 0.85f;
+        }
+
         [HarmonyPrefix, HarmonyPatch(typeof(Player), nameof(Player.GetHoverName))]
         private static bool BeforeGetHoverName(Player __instance, ref string __result)
         {

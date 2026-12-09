@@ -584,20 +584,22 @@ var tests = new (string Name, Action Run)[]
         Equal(0, AbilityRules.DashDistance(float.PositiveInfinity, 3, 0.2f));
         Equal(0, AbilityRules.DashDistance(-1, 3, 0.2f));
     }),
-    ("Eitr unlocks at level 50 and grows 5 per level with 1/s regen per 5 levels", () =>
+    ("Eitr grows from 50 at level 50 to 125 at level 100 with 1/s regen per 5 levels", () =>
     {
-        Equal(0, EitrRules.MaxEitr(49.9f, 50, 50, 5));
+        Equal(0, EitrRules.MaxEitr(49.9f, 50, 50, 1.5f));
         Equal(0, EitrRules.Regen(49, 50, 1, 1, 5));
-        Equal(50, EitrRules.MaxEitr(50, 50, 50, 5));
+        Equal(50, EitrRules.MaxEitr(50, 50, 50, 1.5f));
         Equal(1, EitrRules.Regen(50, 50, 1, 1, 5));
-        Equal(55, EitrRules.MaxEitr(51.7f, 50, 50, 5));
+        Equal(51.5f, EitrRules.MaxEitr(51.7f, 50, 50, 1.5f));
+        Equal(54.5f, EitrRules.MaxEitr(53, 50, 50, 1.5f));
+        Equal(56, EitrRules.MaxEitr(54, 50, 50, 1.5f));
         Equal(1, EitrRules.Regen(54, 50, 1, 1, 5));
         Equal(2, EitrRules.Regen(55, 50, 1, 1, 5));
-        Equal(175, EitrRules.MaxEitr(75, 50, 50, 5));
+        Equal(87.5f, EitrRules.MaxEitr(75, 50, 50, 1.5f));
         Equal(6, EitrRules.Regen(75, 50, 1, 1, 5));
-        Equal(300, EitrRules.MaxEitr(100, 50, 50, 5));
+        Equal(125, EitrRules.MaxEitr(100, 50, 50, 1.5f));
         Equal(11, EitrRules.Regen(100, 50, 1, 1, 5));
-        Equal(300, EitrRules.MaxEitr(250, 50, 50, 5));
+        Equal(125, EitrRules.MaxEitr(250, 50, 50, 1.5f));
     }),
     ("Eitr rules reject nonfinite input", () =>
     {
